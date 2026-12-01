@@ -1,0 +1,26 @@
+{
+  "name": "thrive-android-app",
+  "version": "18.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Thrive personal growth app: Journal with voice typing, Exercise and Health hub with GPS workouts, cloud sync and native Bluetooth bridge",
+  "scripts": {
+    "build": "vite build",
+    "android:add": "cap add android",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor-community/speech-recognition": "^7.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "vite": "^7.0.0"
+  }
+}
