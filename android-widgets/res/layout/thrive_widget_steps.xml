@@ -1,1 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ts_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/thrive_widget_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="10dp">
 
+    <FrameLayout
+        android:layout_width="92dp"
+        android:layout_height="92dp">
+        <ProgressBar
+            android:id="@+id/ts_ring"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="92dp"
+            android:layout_height="92dp"
+            android:indeterminate="false"
+            android:max="100"
+            android:maxHeight="92dp"
+            android:maxWidth="92dp"
+            android:minHeight="92dp"
+            android:minWidth="92dp"
+            android:progress="0"
+            android:progressDrawable="@drawable/thrive_widget_ring" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/ts_steps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="0"
+                android:textColor="@color/tw_on"
+                android:textSize="18sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/thrive_widget_steps_word"
+                android:textColor="@color/tw_on_soft"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/ts_goal"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/thrive_widget_open_short"
+        android:textColor="@color/tw_on_soft"
+        android:textSize="12sp" />
+</LinearLayout>
