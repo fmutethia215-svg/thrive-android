@@ -1,1 +1,15 @@
-
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tw_grad_start">#2A50C2</color>
+    <color name="tw_grad_end">#1C358F</color>
+    <color name="tw_on">#FFFFFF</color>
+    <color name="tw_on_soft">#EEF3FF</color>
+    <color name="tw_tile">#24FFFFFF</color>
+    <color name="tw_track">#40FFFFFF</color>
+    <color name="tw_bar">#FFFFFF</color>
+    <color name="tw_paper">#FFF9EE</color>
+    <color name="tw_paper_line">#EFE3CC</color>
+    <color name="tw_ink">#18263D</color>
+    <color name="tw_ink_soft">#5A6578</color>
+    <color name="tw_accent">#2F5BD3</color>
+</resources>
