@@ -30,9 +30,16 @@ const additions = [
   '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
   '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
   '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+  '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
   '<uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
+  '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
   '<uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />',
-  '<uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />'
+  '<uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />',
+  '<uses-permission android:name="android.permission.health.READ_STEPS" />',
+  '<uses-permission android:name="android.permission.health.READ_SLEEP" />',
+  '<uses-permission android:name="android.permission.health.READ_HEART_RATE" />',
+  '<uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />',
+  '<uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />'
 ];
 for (const line of additions) {
   const name = line.match(/android:name="([^"]+)/)?.[1];
@@ -41,6 +48,13 @@ for (const line of additions) {
     if (at < 0) throw new Error('AndroidManifest.xml has no <application> tag');
     xml = xml.slice(0, at) + line + '\n    ' + xml.slice(at);
   }
+}
+
+// 1b. Android 13 and older need this package query to find the Health Connect app.
+if (!xml.includes('com.google.android.apps.healthdata')) {
+  const at = xml.indexOf('<application');
+  if (at < 0) throw new Error('AndroidManifest.xml has no <application> tag');
+  xml = xml.slice(0, at) + '<queries>\n        <package android:name="com.google.android.apps.healthdata" />\n    </queries>\n    ' + xml.slice(at);
 }
 
 // 2. Register the Thrive auth callback (thrive://auth) so email confirmation and
@@ -53,8 +67,8 @@ if (activity && !xml.includes('android:scheme="thrive"')) {
   xml = xml.replace(tag, tag + filter);
 }
 
-// 2b. v18: the three home screen widgets (Thrive Today, Thrive steps, Verse of the day).
-const widgets = [['ThriveTodayWidget', 'today'], ['ThriveStepsWidget', 'steps'], ['ThriveVerseWidget', 'verse']];
+// 2b. v18/v21: the three home screen widgets (Thrive Today, Thrive steps, quick add).
+const widgets = [['ThriveTodayWidget', 'today'], ['ThriveStepsWidget', 'steps'], ['ThriveQuickWidget', 'quick']];
 if (!pkgName) console.warn('Warning: MainActivity package not found, so the home screen widgets were not added');
 else {
   for (const [cls, key] of widgets) {
@@ -66,12 +80,19 @@ else {
   }
 }
 
+// 2c. v19: all-day steps. Reads the phone's step counter every 15 minutes, after a restart and before shutdown.
+if (pkgName && !xml.includes(`${pkgName}.ThriveStepsReceiver"`)) {
+  const receiver = `    <receiver android:name="${pkgName}.ThriveStepsReceiver" android:exported="false">\n            <intent-filter>\n                <action android:name="android.intent.action.BOOT_COMPLETED" />\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n                <action android:name="android.intent.action.ACTION_SHUTDOWN" />\n            </intent-filter>\n        </receiver>\n    `;
+  const end = xml.lastIndexOf('</application>');
+  xml = xml.slice(0, end) + receiver + xml.slice(end);
+}
+
 // 3. Save once, after every edit above.
 await writeFile(path, xml);
 console.log(xml.includes('android:scheme="thrive"') ? 'Permissions and thrive://auth link added to AndroidManifest.xml' : 'Permissions added; thrive://auth link missing');
 
-// 4. Ask for notification (Android 13+) and physical activity (Android 10+) permission
-//    when the app starts. Android only shows each prompt until the person answers it.
+// 4. Ask for notification permission (Android 13+) when the app starts. Physical activity
+//    is asked only when the person turns on all-day steps in Health (v19).
 if (!activityFile || !pkg) console.warn('Warning: MainActivity.java not found, so the start-up permission request was not added');
 else if (!src.includes('ThriveWidgetPlugin')) {
   const java = `${pkg}
@@ -91,13 +112,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ThriveWidgetPlugin.class);
+        registerPlugin(ThriveStepsPlugin.class);
         super.onCreate(savedInstanceState);
         ArrayList<String> ask = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ask.add(Manifest.permission.POST_NOTIFICATIONS);
-        }
-        if (Build.VERSION.SDK_INT >= 29 && ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
-            ask.add(Manifest.permission.ACTIVITY_RECOGNITION);
         }
         if (!ask.isEmpty()) {
             ActivityCompat.requestPermissions(this, ask.toArray(new String[0]), THRIVE_PERMISSIONS);
@@ -126,5 +145,5 @@ if (activityFile && pkgName) {
     await mkdir(to, { recursive: true });
     for (const name of await readdir(join('android-widgets/res', folder))) await copyFile(join('android-widgets/res', folder, name), join(to, name));
   }
-  console.log('Home screen widgets added to ' + javaDir);
+  console.log('Home screen widgets and all-day steps added to ' + javaDir);
 }
