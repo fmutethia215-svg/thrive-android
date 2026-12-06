@@ -145,35 +145,4 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/tw_verse_box"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="10dp"
-        android:layout_weight="1"
-        android:gravity="bottom"
-        android:orientation="vertical">
-        <TextView
-            android:id="@+id/tw_verse"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="serif"
-            android:lineSpacingMultiplier="1.15"
-            android:maxLines="2"
-            android:text="@string/thrive_widget_fallback_text"
-            android:textColor="@color/tw_on"
-            android:textSize="14sp"
-            android:textStyle="italic" />
-        <TextView
-            android:id="@+id/tw_verse_ref"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="@string/thrive_widget_fallback_ref"
-            android:textColor="@color/tw_on_soft"
-            android:textSize="12sp" />
-    </LinearLayout>
 </LinearLayout>
