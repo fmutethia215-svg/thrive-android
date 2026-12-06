@@ -1,0 +1,128 @@
+/* Thrive v20 — accessibility, five tabs, journal controls, fitness tabs, reminders, undo. */
+:root{--tv20-zoom:1;--tv20-focus:#1d4ed8}
+*{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--tv20-focus)!important;outline-offset:2px!important}
+.tv20-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+body.tv20-reduce-motion *,body.tv20-reduce-motion *::before,body.tv20-reduce-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+body:not(.nb-open) #main{zoom:var(--tv20-zoom)}
+@media (max-width:850px){
+  #v9-tabbar button{min-height:56px!important;font-size:11.5px!important}
+  #main .card button,#main form button,#main .row>button,#v9-more button,#main .chip{min-height:48px!important}
+  #main .tk-icon{min-width:44px!important;min-height:48px!important}
+  #main input,#main select,#main textarea{font-size:16px!important;min-height:48px}
+  #main .tj-toolbar button,#main .tj-toolbar select,#main .tj-ibtn{min-height:48px!important}
+  #main .tj-toolbar button,#main .tj-toolbar select{height:48px!important}
+  #main .tj-toolbar .tj-color{height:48px!important;min-height:48px!important}
+  #main .tj-toolbar .tj-color input{height:40px!important}
+}
+button:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---------- sync status ---------- */
+#sync{white-space:nowrap}
+#sync[data-state="offline"]{color:#b45309}
+#sync[data-state="syncing"]{color:var(--blue,#2563eb)}
+#sync[data-state="ok"]{color:var(--green,#187451)}
+.tv20-sync-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:4px;vertical-align:1px}
+body[data-dark="1"] #sync[data-state="offline"]{color:#fbbf24}
+
+/* ---------- journal notes list minimise ---------- */
+#main .tj-wrap.v20-notes-hidden .tj-body{grid-template-columns:minmax(0,1fr)!important}
+#main .tj-wrap.v20-notes-hidden .tj-side{display:none!important}
+#main .tj-wrap.v20-notes-hidden .tj-main{grid-column:1/-1}
+#main .v20-notes-toggle{font-size:18px}
+#main .v20-notes-toggle[aria-expanded="false"]{background:var(--pale)!important;border-color:var(--blue)!important}
+#main .v20-side-close{display:none;width:100%;min-height:44px;margin-bottom:8px;border-radius:10px;background:var(--pale);color:var(--ink);border:1px solid var(--line);font-weight:700}
+@media (max-width:850px){
+  #main .tj-wrap .tj-side{display:none!important}
+  #main .tj-wrap.v20-notes-open .tj-side{display:flex!important;position:fixed;inset:0;z-index:46;background:var(--card);padding:calc(66px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));border-right:0;overflow:auto}
+  #main .tj-wrap.v20-notes-open .v20-side-close{display:inline-flex;align-items:center;justify-content:center}
+  #main .tj-wrap.v20-notes-open .tj-main{visibility:hidden}
+}
+
+/* ---------- journal toolbar: two rows on phones, expandable ---------- */
+@media (max-width:850px){
+  #main .tj-toolbar{flex-wrap:wrap!important;overflow:hidden!important;max-height:120px;align-content:flex-start;padding:7px 8px!important;gap:6px 4px!important}
+  #main .tj-wrap.v20-tb-open .tj-toolbar{max-height:none!important;overflow:visible!important}
+  #main .tj-toolbar #tjDraw{order:-6}
+  #main .tj-toolbar #tjVoice{order:-5}
+  #main .tj-toolbar #tjAI{order:-4}
+  #main .tj-toolbar .tj-color{order:-3}
+  #main .tj-toolbar button[data-cmd="bold"],#main .tj-toolbar button[data-cmd="italic"],#main .tj-toolbar button[data-cmd="underline"]{order:-2}
+  #main .v20-tb-more{font-size:18px;font-weight:800}
+  #main .v20-tb-more[aria-expanded="true"]{background:var(--blue)!important;color:#fff!important;border-color:var(--blue)!important}
+}
+
+/* ---------- undo bar ---------- */
+#tv20Undo{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9997;display:flex;align-items:center;gap:10px;max-width:min(94vw,520px);padding:10px 10px 10px 16px;border-radius:999px;background:#172033;color:#fff;box-shadow:0 10px 30px #0b152a55;font-size:14px;line-height:1.3}
+#tv20Undo .txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tv20Undo button{flex:none;min-height:38px;padding:6px 14px;border-radius:999px;background:#fff;color:#172033;font-weight:700;border:0}
+#tv20Undo button.line{background:transparent;color:#dbe6ff;border:1px solid #ffffff44}
+body.nb-open #tv20Undo{display:none!important}
+
+/* ---------- onboarding ---------- */
+#tv20Guide{position:fixed;inset:0;z-index:10050;display:grid;place-items:end center;padding:18px;background:#08142a99;backdrop-filter:blur(3px)}
+#tv20Guide .card{width:min(520px,100%);background:var(--card,#fff);color:var(--ink,#111827);border:1px solid var(--line,#e5e7eb);border-radius:24px;padding:22px;box-shadow:0 24px 70px #0006;display:grid;gap:12px;margin-bottom:calc(10px + env(safe-area-inset-bottom))}
+#tv20Guide .step{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--muted,#6b7280);text-transform:uppercase}
+#tv20Guide h2{margin:0;font-size:23px;line-height:1.2}
+#tv20Guide p{margin:0;line-height:1.55;color:var(--muted,#4b5563)}
+#tv20Guide ul{margin:0;padding-left:20px;display:grid;gap:7px;line-height:1.45}
+#tv20Guide .dots{display:flex;gap:6px}
+#tv20Guide .dots i{width:8px;height:8px;border-radius:50%;background:var(--line,#d1d5db)}
+#tv20Guide .dots i.on{background:var(--blue,#2563eb)}
+#tv20Guide .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#tv20Guide button{min-height:48px}
+
+/* ---------- settings cards ---------- */
+.tv20-card{border:1px solid var(--line,#e5e7eb);border-radius:18px;background:var(--card,#fff);color:var(--ink,#111827);padding:18px}
+.tv20-card h2{margin:0 0 8px;font-size:18px}
+.tv20-card p{margin:0 0 10px;line-height:1.5}
+.tv20-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+.tv20-field{display:grid;gap:5px;font-size:14px;color:var(--muted,#4b5563);font-weight:600}
+.tv20-field input,.tv20-field select{min-height:46px;border:1px solid var(--line,#d1d5db);border-radius:10px;background:var(--card,#fff);color:var(--ink,#111827);padding:8px 10px;font-size:16px}
+.tv20-toggle{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 0;font-weight:600;color:var(--ink,#111827)}
+.tv20-toggle input{width:22px;height:22px;min-height:0!important;accent-color:var(--blue,#2563eb)}
+.tv20-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tv20-actions button{min-height:46px}
+.tv20-note{font-size:13px;line-height:1.5;color:var(--muted,#6b7280);background:var(--pale,#f4f6ff);border-radius:12px;padding:9px 11px}
+.tv20-size-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tv20-size-row button{min-width:52px}
+.tv20-size-row button.on{background:var(--blue,#2563eb);color:#fff;border-color:var(--blue,#2563eb)}
+.tv20-status{font-size:13px;color:var(--muted,#6b7280);min-height:1.3em}
+
+/* ---------- fitness ---------- */
+.fx .v20-kcal{margin-top:12px}
+.fx .v20-kcal h3{display:flex;align-items:center;gap:8px}
+.fx .v20-fold{margin-top:2px}
+.fx .v20-fold>summary{list-style:none;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font-weight:700}
+.fx .v20-fold>summary::-webkit-details-marker{display:none}
+.fx .v20-fold>summary::after{content:'▾';font-size:18px;color:var(--muted)}
+.fx .v20-fold[open]>summary::after{content:'▴'}
+.fx .v20-fold[open]>summary{margin-bottom:12px}
+.fx .v20-fold .fx-card{margin-bottom:12px}
+.fx .v20-manual-kcal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fx .v20-manual-kcal label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+.fx .v20-manual-kcal input{min-height:44px}
+.fx .v20-manual-kcal button{grid-column:1/-1}
+
+/* ---------- empty states ---------- */
+.tv20-empty{display:grid;gap:6px;padding:16px 12px;text-align:center;color:var(--muted,#6b7280);border:1px dashed var(--line,#d1d5db);border-radius:14px;background:var(--pale,#f8faff);font-size:14px;line-height:1.5}
+.tv20-empty b{color:var(--ink,#111827);font-size:15px}
+
+/* ---------- report dialog ---------- */
+#tv20Report{position:fixed;inset:0;z-index:10060;display:grid;place-items:center;padding:18px;background:#08142a99}
+#tv20Report .card{width:min(620px,100%);max-height:82vh;overflow:auto;background:var(--card,#fff);color:var(--ink,#111827);border:1px solid var(--line,#e5e7eb);border-radius:20px;padding:20px;display:grid;gap:12px}
+#tv20Report h2{margin:0;font-size:20px}
+#tv20Report textarea{width:100%;min-height:220px;font:13px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line,#d1d5db);border-radius:12px;padding:10px;background:var(--bg,#f8fafc);color:var(--ink,#111827)}
+#tv20Report .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+/* ---------- misc ---------- */
+#v9-more>div{grid-template-columns:repeat(3,1fr)}
+#v9-more button{min-height:58px}
+.tv20-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:6px;box-shadow:0 0 0 3px #22c55e33}
+.tv20-hidden{display:none!important}
+@media (max-width:420px){
+  #tv20Guide{padding:10px}
+  #tv20Guide .card{padding:18px;border-radius:20px}
+  #tv20Guide h2{font-size:20px}
+}
