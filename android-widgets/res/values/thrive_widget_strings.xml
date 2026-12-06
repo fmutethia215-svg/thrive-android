@@ -2,23 +2,24 @@
 <resources>
     <string name="thrive_widget_brand">THRIVE</string>
     <string name="thrive_widget_today_label">Thrive Today</string>
-    <string name="thrive_widget_today_desc">Today’s steps, tasks and verse</string>
+    <string name="thrive_widget_today_desc">Today\'s steps and tasks</string>
     <string name="thrive_widget_steps_label">Thrive steps</string>
     <string name="thrive_widget_steps_desc">Your steps today and your daily goal</string>
-    <string name="thrive_widget_verse_label">Verse of the day</string>
-    <string name="thrive_widget_verse_desc">Today’s verse from Thrive</string>
-    <string name="thrive_widget_verse_title">VERSE OF THE DAY</string>
+    <string name="thrive_widget_quick_label">Thrive quick add</string>
+    <string name="thrive_widget_quick_desc">Log water, a task or an expense in two taps</string>
+    <string name="thrive_widget_quick_title">QUICK ADD</string>
+    <string name="thrive_widget_quick_water">+ Water</string>
+    <string name="thrive_widget_quick_task">+ Task</string>
+    <string name="thrive_widget_quick_expense">+ Expense</string>
     <string name="thrive_widget_steps_word">steps</string>
     <string name="thrive_widget_steps_of">of %1$s steps</string>
     <string name="thrive_widget_tasks_done">tasks done today</string>
     <string name="thrive_widget_no_tasks">no tasks today</string>
-    <string name="thrive_widget_task">○  %1$s</string>
-    <string name="thrive_widget_task_more">○  %1$s  · +%2$d more</string>
-    <string name="thrive_widget_all_done">✓  All of today’s tasks are done</string>
+    <string name="thrive_widget_task">-  %1$s</string>
+    <string name="thrive_widget_task_more">-  %1$s  +%2$d more</string>
+    <string name="thrive_widget_all_done">All of today\'s tasks are done</string>
     <string name="thrive_widget_nothing">Nothing planned today. Tap to add a task.</string>
     <string name="thrive_widget_open">Open Thrive to update today</string>
     <string name="thrive_widget_open_short">Open Thrive to update</string>
     <string name="thrive_widget_ring_goal">%1$d%% of %2$s</string>
-    <string name="thrive_widget_fallback_ref">Psalm 23:1</string>
-    <string name="thrive_widget_fallback_text">The Lord is my shepherd; I shall not want.</string>
 </resources>
