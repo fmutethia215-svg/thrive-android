@@ -1,7 +1,7 @@
 {
   "name": "Thrive Personal Growth Planner",
   "short_name": "Thrive",
-  "description": "Plan goals, track progress, study the Bible, learn coding, journal, track finances and wellbeing.",
+  "description": "Plan goals, build habits, journal, track money and wellbeing, and follow your fitness.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
