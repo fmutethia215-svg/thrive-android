@@ -6,7 +6,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** Receives today's steps, tasks and verses from the Thrive web app and redraws the home screen widgets. */
+/** Receives today's steps and tasks from the Thrive web app and redraws the home screen widgets. */
 @CapacitorPlugin(name = "ThriveWidget")
 public class ThriveWidgetPlugin extends Plugin {
     @PluginMethod
