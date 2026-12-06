@@ -52,11 +52,25 @@ jobs:
       - name: Create Android project
         run: npx cap add android
 
+      - name: Remove retired v20 Verse widget files
+        run: |
+          rm -f android-widgets/java/ThriveVerseWidget.java
+          rm -f android-widgets/res/layout/thrive_widget_verse.xml
+          rm -f android-widgets/res/xml/thrive_widget_verse_info.xml
+          echo "Widget files now in the repo:"; find android-widgets -type f | sort
+
       - name: Add native permissions, widgets and steps
         run: node scripts/patch-android-manifest.mjs
 
       - name: Sync Capacitor plugins and assets
         run: npx cap sync android
+
+      - name: Raise minSdk to 26 (Health Connect needs it)
+        run: |
+          echo "--- before"; grep -n "minSdk" android/variables.gradle || true
+          sed -i -E 's/minSdkVersion[[:space:]]*=[[:space:]]*[0-9]+/minSdkVersion = 26/' android/variables.gradle
+          echo "--- after"; grep -n "minSdk" android/variables.gradle
+          grep -q "minSdkVersion = 26" android/variables.gradle
 
       - name: Configure release signing
         run: node scripts/configure-release.mjs
