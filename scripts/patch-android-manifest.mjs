@@ -147,3 +147,24 @@ if (activityFile && pkgName) {
   }
   console.log('Home screen widgets and all-day steps added to ' + javaDir);
 }
+
+// 6. Health Connect (@capgo/capacitor-health) needs Android 8.0 (API 26) or newer,
+// but the Capacitor template starts at API 24. Raise the project minimum to 26.
+{
+  const vars = 'android/variables.gradle';
+  try {
+    let g = await readFile(vars, 'utf8');
+    const m = g.match(/minSdkVersion\s*=\s*(\d+)/);
+    if (m && Number(m[1]) < 26) {
+      g = g.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 26');
+      await writeFile(vars, g);
+      console.log('minSdkVersion raised from ' + m[1] + ' to 26 in ' + vars);
+    } else if (!m) {
+      console.warn('minSdkVersion not found in ' + vars + '; set it to 26 by hand.');
+    } else {
+      console.log('minSdkVersion already ' + m[1]);
+    }
+  } catch (e) {
+    console.warn('Could not read ' + vars + ': ' + (e && e.message));
+  }
+}
