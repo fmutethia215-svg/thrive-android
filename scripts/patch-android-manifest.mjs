@@ -229,3 +229,21 @@ if (activityFile && pkgName) {
   }
   console.log('Home screen widgets and all-day steps added to ' + javaDir);
 }
+
+// 6. v24.1: @capgo/capacitor-health needs minSdk 26 (Capacitor 8 starts at 24).
+// Raise the project minSdk so the manifest merger stops failing.
+{
+  const REQUIRED_MIN_SDK = 26;
+  let raised = false;
+  for (const f of ['android/variables.gradle', 'android/app/build.gradle', 'android/app/build.gradle.kts']) {
+    let text;
+    try { text = await readFile(f, 'utf8'); } catch (_) { continue; }
+    const next = text.replace(/(minSdk(?:Version)?\s*=?\s*)(\d+)/g, (m, lead, num) => Number(num) < REQUIRED_MIN_SDK ? lead + REQUIRED_MIN_SDK : m);
+    if (next !== text) {
+      await writeFile(f, next);
+      console.log('minSdk raised to ' + REQUIRED_MIN_SDK + ' in ' + f);
+      raised = true;
+    }
+  }
+  if (!raised) console.log('minSdk already ' + REQUIRED_MIN_SDK + ' or higher (or not found) - nothing changed');
+}
