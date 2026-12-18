@@ -1,0 +1,66 @@
+/* Thrive v21: habits, quick add, search, budgets tools, weekly review and journal tools. */
+.v21-search-overlay{position:fixed;inset:0;z-index:80;background:#0b1526b8;display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px 16px}
+.v21-search-card{width:min(720px,100%);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 70px #0b152655;padding:16px}
+.v21-search-row{display:flex;gap:8px;align-items:center}
+.v21-search-row input{flex:1;min-height:46px;font-size:16px}
+.v21-search-results{margin-top:10px;max-height:58vh;overflow:auto;display:grid;gap:6px}
+.v21-sr{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:10px 12px}
+.v21-sr:hover{border-color:var(--blue)}
+.v21-sr .k{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--blue);min-width:58px}
+.v21-sr b{display:block;font-size:14px}
+.v21-sr small{display:block;color:var(--muted);font-size:12px}
+.v21-quick form{display:flex;gap:8px;flex-wrap:wrap}
+.v21-quick form input{flex:1;min-width:220px}
+.v21-quick-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.v21-quick-chips button{background:var(--pale);color:var(--blue);border-radius:999px;padding:7px 12px;font-weight:700;min-height:38px}
+.v21-habit-list{display:grid;gap:8px}
+.v21-habit{display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.v21-habit.on{background:#edf8f3;border-color:#bfe6d3}
+.v21-habit-check{width:40px;height:40px;min-height:40px;flex:none;border-radius:12px;border:2px solid var(--line);background:var(--card);color:#fff;font-size:18px;font-weight:900;padding:0}
+.v21-habit.on .v21-habit-check{background:var(--green,#187451);border-color:var(--green,#187451)}
+.v21-habit-body{flex:1;min-width:0}
+.v21-habit-body b{display:block;color:var(--ink)}
+.v21-habit-body small{color:var(--muted);font-size:12px}
+.v21-habit-add{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.v21-habit-add input{min-height:42px}
+.v21-days{display:flex;gap:4px;flex-wrap:wrap}
+.v21-days label{display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
+.v21-days input{width:auto;min-height:0;margin:0}
+.v21-tk-days{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 12px;font-size:13px;color:var(--muted)}
+.v21-tk-days label{display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:12px;font-weight:700}
+.v21-tk-days input{width:auto;min-height:0;margin:0}
+.v21-mpesa textarea{min-height:90px}
+.v21-weekly-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
+.v21-weekly-grid div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.v21-weekly-grid b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.v21-weekly-grid span{color:var(--muted);font-size:12px}
+.v21-weekly-ai{background:var(--pale);border-radius:12px;padding:12px 14px;margin-top:10px;color:var(--ink)}
+.v21-weekly-ai h3{margin:0 0 6px;font-size:15px}
+.v21-weekly-ai p{white-space:pre-wrap;margin:0 0 8px}
+.v21-journal-tools{display:grid;gap:10px}
+.v21-tools-head{display:flex;gap:8px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.v21-tools-head h2{margin:0}
+.v21-template-row{display:flex;gap:6px;flex-wrap:wrap}
+.v21-tag-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.v21-tag-row input{max-width:200px;min-height:38px}
+.v21-tag{display:inline-flex;align-items:center;gap:4px;background:var(--pale);color:var(--blue);border-radius:999px;padding:4px 6px 4px 10px;font-size:12px;font-weight:700}
+.v21-tag button{background:transparent;color:inherit;padding:0 4px;min-height:0;font-size:14px;line-height:1}
+.v21-onthisday{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}
+.v21-onthisday h3{margin:0;font-size:14px;color:var(--muted)}
+.v21-otd{display:block;text-align:left;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 10px}
+.v21-otd b{display:block;font-size:13px}
+.v21-otd small{color:var(--muted);font-size:12px}
+.v21-data-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.v21-data-actions .btn{display:inline-flex;align-items:center;justify-content:center;background:var(--pale);color:var(--blue);border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:44px}
+.v21-danger{border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
+.v21-danger button{background:#fff;color:#b91c1c;border:1px solid #fecaca}
+#v21RemindWrap{display:grid;gap:6px;margin:8px 0 12px}
+#v21RemindWrap label{font-size:13px;font-weight:700;color:var(--muted)}
+#v21Remind{width:100%;min-height:44px}
+.v21-mpesa textarea{width:100%}
+.v21-hc-status{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.v21-badge{display:inline-flex;align-items:center;gap:6px;background:var(--pale);color:var(--blue);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
+@media(max-width:650px){
+  .v21-search-overlay{padding-top:4vh}
+  .v21-quick form input{min-width:0}
+}
