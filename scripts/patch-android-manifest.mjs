@@ -218,14 +218,14 @@ if (activityFile && pkgName) {
     try { ns = (await readFile(g, 'utf8')).match(/namespace\s*=?\s*["']([\w.]+)["']/)?.[1] || ''; if (ns) break; } catch (_) {}
   }
   const rImport = ns && ns !== pkgName ? `import ${ns}.R;` : '';
-  for (const name of await readdir('android-widgets/java')) {
+  for (const name of (await readdir('android-widgets/java')).filter(n => !/verse/i.test(n))) {
     const code = (await readFile(join('android-widgets/java', name), 'utf8')).replace('__PACKAGE__', pkgName).replace('__R_IMPORT__', rImport);
     await writeFile(join(javaDir, name), code);
   }
   for (const folder of await readdir('android-widgets/res')) {
     const to = join('android/app/src/main/res', folder);
     await mkdir(to, { recursive: true });
-    for (const name of await readdir(join('android-widgets/res', folder))) await copyFile(join('android-widgets/res', folder, name), join(to, name));
+    for (const name of (await readdir(join('android-widgets/res', folder))).filter(n => !/verse/i.test(n))) await copyFile(join('android-widgets/res', folder, name), join(to, name));
   }
   console.log('Home screen widgets and all-day steps added to ' + javaDir);
 }
