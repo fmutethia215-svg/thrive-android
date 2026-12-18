@@ -1,5 +1,5 @@
 import { readFile, writeFile, readdir, mkdir, copyFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 
 // Find MainActivity first: the widget classes live in its package.
 async function findMainActivity(dir) {
@@ -20,26 +20,26 @@ let xml = await readFile(path, 'utf8');
 
 // 1. Permissions and optional hardware features.
 const additions = [
-  '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />',
-  '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />',
   '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
   '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
   '<uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />',
   '<uses-feature android:name="android.hardware.location.gps" android:required="false" />',
-  '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />',
-  '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
   '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
   '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
   '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
   '<uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
   '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
-  '<uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />',
   '<uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />',
   '<uses-permission android:name="android.permission.health.READ_STEPS" />',
   '<uses-permission android:name="android.permission.health.READ_SLEEP" />',
   '<uses-permission android:name="android.permission.health.READ_HEART_RATE" />',
   '<uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />',
-  '<uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />'
+  '<uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />',
+  // v24 Focus mode: usage access (to notice the app in front), display over other apps (block screen) and foreground services.
+  '<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />',
+  '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />'
 ];
 for (const line of additions) {
   const name = line.match(/android:name="([^"]+)/)?.[1];
@@ -55,6 +55,36 @@ if (!xml.includes('com.google.android.apps.healthdata')) {
   const at = xml.indexOf('<application');
   if (at < 0) throw new Error('AndroidManifest.xml has no <application> tag');
   xml = xml.slice(0, at) + '<queries>\n        <package android:name="com.google.android.apps.healthdata" />\n    </queries>\n    ' + xml.slice(at);
+}
+
+// 1c. v24: Focus mode lists launchable apps for its picker and always protects phone, messages,
+//     emergency dialer and the home screen. Android 11+ only shows packages matched by <queries>.
+if (!xml.includes('android.intent.category.HOME')) {
+  const at = xml.indexOf('<application');
+  if (at < 0) throw new Error('AndroidManifest.xml has no <application> tag');
+  const queries = `<queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="sms" />
+        </intent>
+    </queries>
+    `;
+  xml = xml.slice(0, at) + queries + xml.slice(at);
 }
 
 // 2. Register the Thrive auth callback (thrive://auth) so email confirmation and
@@ -87,6 +117,41 @@ if (pkgName && !xml.includes(`${pkgName}.ThriveStepsReceiver"`)) {
   xml = xml.slice(0, end) + receiver + xml.slice(end);
 }
 
+// 2d. v24: Focus mode. Two special-use foreground services (countdown timer and app guard),
+//     the block overlay screen and a boot receiver that restores a running session.
+if (pkgName && !xml.includes(`${pkgName}.ThriveFocusGuardService"`)) {
+  const focus = `    <service
+        android:name="${pkgName}.ThriveFocusService"
+        android:exported="false"
+        android:foregroundServiceType="specialUse">
+        <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Focus timer: keeps a countdown session running and saves it to history when time is up." />
+    </service>
+    <service
+        android:name="${pkgName}.ThriveFocusGuardService"
+        android:exported="false"
+        android:foregroundServiceType="specialUse">
+        <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Focus guard: covers apps the person chose to block during an active focus session." />
+    </service>
+    <activity
+        android:name="${pkgName}.ThriveFocusOverlayActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:launchMode="singleInstance"
+        android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+    <receiver android:name="${pkgName}.ThriveFocusBootReceiver" android:exported="false">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+        </intent-filter>
+    </receiver>
+    `;
+  const end = xml.lastIndexOf('</application>');
+  if (end < 0) throw new Error('AndroidManifest.xml has no </application> tag');
+  xml = xml.slice(0, end) + focus + xml.slice(end);
+}
+
 // 3. Save once, after every edit above.
 await writeFile(path, xml);
 console.log(xml.includes('android:scheme="thrive"') ? 'Permissions and thrive://auth link added to AndroidManifest.xml' : 'Permissions added; thrive://auth link missing');
@@ -113,6 +178,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ThriveWidgetPlugin.class);
         registerPlugin(ThriveStepsPlugin.class);
+        registerPlugin(ThriveFocusPlugin.class);
         super.onCreate(savedInstanceState);
         ArrayList<String> ask = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -126,11 +192,27 @@ public class MainActivity extends BridgeActivity {
 `;
   await writeFile(activityFile, java);
   console.log('Start-up permission request added to ' + activityFile);
+} else if (!src.includes('ThriveFocusPlugin')) {
+  // v24: the project was created by an earlier kit, so only add the Focus plugin registration.
+  let next = null;
+  if (src.includes('registerPlugin(ThriveStepsPlugin.class);')) {
+    next = src.replace('registerPlugin(ThriveStepsPlugin.class);', 'registerPlugin(ThriveStepsPlugin.class);\n        registerPlugin(ThriveFocusPlugin.class);');
+  } else if (src.includes('registerPlugin(ThriveWidgetPlugin.class);')) {
+    next = src.replace('registerPlugin(ThriveWidgetPlugin.class);', 'registerPlugin(ThriveWidgetPlugin.class);\n        registerPlugin(ThriveFocusPlugin.class);');
+  } else if (src.includes('super.onCreate(savedInstanceState);')) {
+    next = src.replace('super.onCreate(savedInstanceState);', 'registerPlugin(ThriveFocusPlugin.class);\n        super.onCreate(savedInstanceState);');
+  }
+  if (next) {
+    await writeFile(activityFile, next);
+    console.log('ThriveFocus plugin registered in ' + activityFile);
+  } else {
+    console.warn('Warning: could not add registerPlugin(ThriveFocusPlugin.class) to ' + activityFile + ' - add it before super.onCreate(savedInstanceState) by hand');
+  }
 }
 
 // 5. v18: copy the widget code and resources into the Android project.
 if (activityFile && pkgName) {
-  const javaDir = activityFile.slice(0, activityFile.lastIndexOf('/'));
+  const javaDir = dirname(activityFile);
   let ns = '';
   for (const g of ['android/app/build.gradle', 'android/app/build.gradle.kts']) {
     try { ns = (await readFile(g, 'utf8')).match(/namespace\s*=?\s*["']([\w.]+)["']/)?.[1] || ''; if (ns) break; } catch (_) {}
@@ -146,25 +228,4 @@ if (activityFile && pkgName) {
     for (const name of await readdir(join('android-widgets/res', folder))) await copyFile(join('android-widgets/res', folder, name), join(to, name));
   }
   console.log('Home screen widgets and all-day steps added to ' + javaDir);
-}
-
-// 6. Health Connect (@capgo/capacitor-health) needs Android 8.0 (API 26) or newer,
-// but the Capacitor template starts at API 24. Raise the project minimum to 26.
-{
-  const vars = 'android/variables.gradle';
-  try {
-    let g = await readFile(vars, 'utf8');
-    const m = g.match(/minSdkVersion\s*=\s*(\d+)/);
-    if (m && Number(m[1]) < 26) {
-      g = g.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 26');
-      await writeFile(vars, g);
-      console.log('minSdkVersion raised from ' + m[1] + ' to 26 in ' + vars);
-    } else if (!m) {
-      console.warn('minSdkVersion not found in ' + vars + '; set it to 26 by hand.');
-    } else {
-      console.log('minSdkVersion already ' + m[1]);
-    }
-  } catch (e) {
-    console.warn('Could not read ' + vars + ': ' + (e && e.message));
-  }
 }
