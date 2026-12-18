@@ -1,1 +1,30 @@
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="A budget gauge in the green zone with a check mark">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#e6f8ef"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0b8f9c"/><stop offset=".6" stop-color="#187451"/><stop offset="1" stop-color="#7ac943"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#1f3f8f" flood-opacity=".14"/>
+    </filter>
+  </defs>
+  <rect x="8" y="8" width="304" height="224" rx="28" fill="url(#bg)"/>
+  <circle cx="256" cy="62" r="24" fill="#ffd166" opacity=".5"/>
+  <g filter="url(#sh)">
+    <rect x="66" y="56" width="188" height="132" rx="20" fill="#ffffff" stroke="#dce6f5"/>
+    <path d="M96 154a64 64 0 1 1 128 0" fill="none" stroke="#e6edf8" stroke-width="18" stroke-linecap="round"/>
+    <path d="M96 154a64 64 0 0 1 47-61" fill="none" stroke="url(#arc)" stroke-width="18" stroke-linecap="round"/>
+    <circle cx="160" cy="154" r="9" fill="#18263d"/>
+    <path d="M160 154l28-30" stroke="#18263d" stroke-width="5" stroke-linecap="round"/>
+    <text x="160" y="186" text-anchor="middle" font-family="system-ui,Segoe UI,Arial" font-size="14" font-weight="700" fill="#68778d">ON TRACK</text>
+  </g>
+  <g filter="url(#sh)" transform="translate(204 96)">
+    <circle cx="38" cy="38" r="27" fill="#187451"/>
+    <path d="M25 39l9 9 18-19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g fill="#3569e8" opacity=".45">
+    <circle cx="52" cy="84" r="4"/><circle cx="86" cy="204" r="3"/><circle cx="274" cy="178" r="4"/><circle cx="44" cy="176" r="2.5"/>
+  </g>
+</svg>

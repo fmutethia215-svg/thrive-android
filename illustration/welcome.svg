@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="A calm sunrise over hills with an open path">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dfeaff"/><stop offset=".55" stop-color="#f2f7ff"/><stop offset="1" stop-color="#e8f8f2"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#f59f00"/>
+    </linearGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd8c8"/><stop offset="1" stop-color="#087f8c"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9ed7ff"/><stop offset="1" stop-color="#3569e8"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1f3f8f" flood-opacity=".13"/>
+    </filter>
+  </defs>
+  <rect x="8" y="8" width="304" height="224" rx="28" fill="url(#bg)"/>
+  <circle cx="160" cy="104" r="34" fill="url(#sun)" filter="url(#sh)"/>
+  <g stroke="#f0a500" stroke-width="3" stroke-linecap="round" opacity=".55">
+    <path d="M160 52v-12M160 168v-12M108 104H96M224 104h-12M123 67l-9-9M206 150l9 9M197 67l9-9M114 150l-9 9"/>
+  </g>
+  <path d="M20 190c30-34 58-40 88-18 26 19 52 17 82-8 34-28 70-30 110-6v70H20z" fill="url(#hill2)" opacity=".95"/>
+  <path d="M20 214c34-22 62-22 88-4 26 18 56 16 88-8 28-20 60-18 92 2v28H20z" fill="url(#hill1)"/>
+  <path d="M144 232c4-22 10-36 18-44 6-6 14-6 20 0 8 9 13 23 16 44z" fill="#f7fbff" opacity=".85"/>
+  <g filter="url(#sh)">
+    <circle cx="240" cy="70" r="4" fill="#3569e8" opacity=".5"/>
+    <path d="M62 112l4-9 4 9 9 4-9 4-4 9-4-9-9-4z" fill="#ffffff" opacity=".8"/>
+    <path d="M268 132l3-7 3 7 7 3-7 3-3 7-3-7-7-3z" fill="#ffffff" opacity=".65"/>
+  </g>
+</svg>
