@@ -82,7 +82,57 @@ public final class ThriveFocus {
 
     public static long startedAt(Context c) { return prefs(c).getLong("startedAt", 0L); }
     public static long endsAt(Context c) { return prefs(c).getLong("endsAt", 0L); }
-    public static int durationMin(Context c) { return prefs(c).getInt("durationMin", 45); }
+    public static int durationSec(Context c) {
+        return prefs(c).getInt("durationSec", Math.max(1, prefs(c).getInt("durationMin", 45)) * 60);
+    }
+    public static int durationMin(Context c) { return Math.max(1, (int) Math.ceil(durationSec(c) / 60.0)); }
+    public static int clampSeconds(int seconds) { return Math.max(1, Math.min(86399, seconds)); }
+    public static boolean dailyEnabled(Context c) { return prefs(c).getBoolean("dailyEnabled", false); }
+    private static String localDay() { return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date()); }
+    public static boolean dailyDone(Context c) { return localDay().equals(prefs(c).getString("dailyDay", "")); }
+    public static boolean dailyVerified(Context c) { return dailyDone(c) && prefs(c).getBoolean("dailyVerified", false); }
+    public static JSONArray dailyApps(Context c) {
+        try { return new JSONArray(prefs(c).getString("dailyApps", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+    private static boolean contains(JSONArray list, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        for (int i=0;i<list.length();i++) {
+            JSONObject row=list.optJSONObject(i);
+            if (row!=null && pkg.equals(row.optString("pkg"))) return true;
+        }
+        return false;
+    }
+    public static boolean dailyDue(Context c, String pkg) {
+        return dailyEnabled(c) && !dailyDone(c) && !isProtected(c,pkg) && contains(dailyApps(c),pkg);
+    }
+    public static void finishDaily(Context c, boolean verified) {
+        synchronized (LOCK) {
+            if (!dailyDone(c)) prefs(c).edit().putString("dailyDay",localDay()).putBoolean("dailyVerified",verified).commit();
+        }
+    }
+    public static void setDaily(Context c, boolean enabled, JSONArray apps) {
+        synchronized (LOCK) {
+            boolean previousEnabled = dailyEnabled(c);
+            String previousApps = prefs(c).getString("dailyApps", "[]");
+            if (!prefs(c).edit().putBoolean("dailyEnabled", enabled).putString("dailyApps", apps == null ? "[]" : apps.toString()).commit()) {
+                throw new IllegalStateException("Could not save the daily setting");
+            }
+            if (enabled) {
+                try {
+                    ensureChannels(c);
+                    Intent guard = new Intent(c, ThriveFocusGuardService.class);
+                    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(guard); else c.startService(guard);
+                } catch (RuntimeException e) {
+                    prefs(c).edit().putBoolean("dailyEnabled", previousEnabled).putString("dailyApps", previousApps).commit();
+                    throw new IllegalStateException("Android refused to start the daily Focus service: " + e.getMessage(), e);
+                }
+            } else if (!isRunning(c)) stopServices(c);
+        }
+    }
+    public static boolean guardNeeded(Context c,long now) { return dailyEnabled(c) || sessionActive(c,now); }
+    public static boolean timerBlocks(Context c,String pkg,long now) {
+        return sessionActive(c,now) && !breakActive(c,now) && !isProtected(c,pkg) && contains(apps(c),pkg);
+    }
     public static boolean strict(Context c) { return prefs(c).getBoolean("strict", false); }
     public static int breaksUsed(Context c) { return prefs(c).getInt("breaksUsed", 0); }
     public static long breakUntil(Context c) { return prefs(c).getLong("breakUntil", 0L); }
@@ -112,14 +162,15 @@ public final class ThriveFocus {
     }
 
     /** Starts a fresh session. apps is a JSONArray of {pkg,label}. */
-    public static void startSession(Context c, int minutes, boolean strictMode, JSONArray apps, long now) {
-        int mins = clampMinutes(minutes);
+    public static void startSession(Context c, int seconds, boolean strictMode, JSONArray apps, long now) {
+        int secs = clampSeconds(seconds);
         synchronized (LOCK) {
             SharedPreferences.Editor e = prefs(c).edit();
             e.putBoolean("running", true);
             e.putLong("startedAt", now);
-            e.putLong("endsAt", now + mins * 60000L);
-            e.putInt("durationMin", mins);
+            e.putLong("endsAt", now + secs * 1000L);
+            e.putInt("durationSec", secs);
+            e.putInt("durationMin", Math.max(1, (int) Math.ceil(secs / 60.0)));
             e.putBoolean("strict", strictMode);
             e.putString("apps", apps == null ? "[]" : apps.toString());
             e.putInt("breaksUsed", 0);
@@ -142,7 +193,8 @@ public final class ThriveFocus {
             if (!wasRunning) return;
             long started = p.getLong("startedAt", now);
             long ends = p.getLong("endsAt", now);
-            int planned = p.getInt("durationMin", 45);
+            int plannedSec = durationSec(c);
+            int planned = Math.max(1, (int) Math.ceil(plannedSec / 60.0));
             boolean strictMode = p.getBoolean("strict", false);
             int appCount = apps(c).length();
             boolean done = completed || now >= ends;
@@ -157,6 +209,8 @@ public final class ThriveFocus {
                 row.put("endedAt", endedAt);
                 row.put("minutes", minutes);
                 row.put("plannedMin", planned);
+                row.put("plannedSec", plannedSec);
+                row.put("seconds", Math.max(0, Math.round(elapsed / 1000.0)));
                 row.put("strict", strictMode);
                 row.put("apps", appCount);
                 row.put("completed", done);
@@ -330,12 +384,7 @@ public final class ThriveFocus {
 
     public static boolean isBlocked(Context c, String pkg) {
         if (pkg == null || pkg.isEmpty() || isProtected(c, pkg)) return false;
-        JSONArray list = apps(c);
-        for (int i = 0; i < list.length(); i++) {
-            JSONObject o = list.optJSONObject(i);
-            if (o != null && pkg.equals(o.optString("pkg"))) return true;
-        }
-        return false;
+        return dailyDue(c,pkg) || timerBlocks(c,pkg,System.currentTimeMillis());
     }
 
     public static String labelFor(Context c, String pkg) {
@@ -497,7 +546,7 @@ public final class ThriveFocus {
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL_GUARD)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setContentTitle("Focus is on")
-            .setContentText("Blocked apps stay covered while your session runs.")
+            .setContentText(dailyEnabled(c) ? "Daily Focus is active. Your challenge resets each day." : "Blocked apps stay covered while your session runs.")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -542,11 +591,11 @@ public final class ThriveFocus {
 
     public static void stopServices(Context c) {
         c = c.getApplicationContext();
-        try { c.stopService(new Intent(c, ThriveFocusGuardService.class)); } catch (Exception ignored) {}
+        if (!dailyEnabled(c)) { try { c.stopService(new Intent(c, ThriveFocusGuardService.class)); } catch (Exception ignored) {} }
         try { c.stopService(new Intent(c, ThriveFocusService.class)); } catch (Exception ignored) {}
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) { nm.cancel(NOTIF_TIMER); nm.cancel(NOTIF_GUARD); }
+            if (nm != null) { nm.cancel(NOTIF_TIMER); if (!dailyEnabled(c)) nm.cancel(NOTIF_GUARD); }
         } catch (Exception ignored) {}
         try {
             Intent end = new Intent(ACTION_SESSION_ENDED).setPackage(c.getPackageName());
@@ -558,7 +607,7 @@ public final class ThriveFocus {
     public static void resumeIfNeeded(Context c) {
         c = c.getApplicationContext();
         long now = System.currentTimeMillis();
-        if (!isRunning(c)) return;
+        if (!isRunning(c)) { if(dailyEnabled(c)) { ensureChannels(c); startGuardService(c); } return; }
         if (prefs(c).getLong("endsAt", 0L) <= now) {
             finishSession(c, true, now);
         } else {
@@ -572,7 +621,7 @@ public final class ThriveFocus {
         if (isRunning(c)) return;
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) { nm.cancel(NOTIF_TIMER); nm.cancel(NOTIF_GUARD); }
+            if (nm != null) { nm.cancel(NOTIF_TIMER); if (!dailyEnabled(c)) nm.cancel(NOTIF_GUARD); }
         } catch (Exception ignored) {}
     }
 }

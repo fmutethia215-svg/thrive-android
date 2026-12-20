@@ -29,7 +29,12 @@ public class ThriveFocusGuardService extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             try { scan(); } catch (Exception ignored) {}
-            if (handler != null) handler.postDelayed(this, POLL_MS);
+            if (handler != null) {
+                long now=System.currentTimeMillis();
+                long delay=ThriveFocus.sessionActive(ThriveFocusGuardService.this,now)?POLL_MS:
+                    ThriveFocus.dailyDone(ThriveFocusGuardService.this)?10000L:650L;
+                handler.postDelayed(this,delay);
+            }
         }
     };
 
@@ -42,7 +47,7 @@ public class ThriveFocusGuardService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         long now = System.currentTimeMillis();
-        if (!ThriveFocus.sessionActive(this, now)) {
+        if (!ThriveFocus.guardNeeded(this, now)) {
             if (ThriveFocus.isRunning(this)) ThriveFocus.finishSession(this, true, now);
             stopSelf();
             return START_NOT_STICKY;
@@ -63,12 +68,12 @@ public class ThriveFocusGuardService extends Service {
 
     private void scan() {
         long now = System.currentTimeMillis();
-        if (!ThriveFocus.isRunning(this)) { stopSelf(); return; }
-        if (now >= ThriveFocus.endsAt(this)) {
+        if (ThriveFocus.isRunning(this) && now >= ThriveFocus.endsAt(this)) {
             ThriveFocus.finishSession(this, true, now);
-            stopSelf();
-            return;
         }
+        if (!ThriveFocus.guardNeeded(this,now)) { stopSelf(); return; }
+        // After daily completion, leave the service idle until the next local date.
+        if (!ThriveFocus.sessionActive(this,now) && ThriveFocus.dailyDone(this)) return;
 
         // The screen may be off or locked: do not start anything over the lock screen.
         boolean interactive = true;
@@ -84,15 +89,8 @@ public class ThriveFocusGuardService extends Service {
         long pending = ThriveFocus.pendingBreak(this);
         if (pending > 0L && now >= pending) ThriveFocus.confirmBreak(this, now);
 
-        boolean onBreak = ThriveFocus.breakActive(this, now);
         String fg = ThriveFocus.lastForegroundPackage(this, now);
         String own = getPackageName();
-
-        if (onBreak) {
-            // Blocked apps are open for the break.
-            if (ThriveFocus.overlayVisible) finishOverlay();
-            return;
-        }
 
         if (ThriveFocus.overlayVisible) {
             // Overlay is up. Lift it only when the person has moved on to an allowed app or home.

@@ -51,6 +51,11 @@ public class ThriveFocusPlugin extends Plugin {
         o.put("startedAt", ThriveFocus.startedAt(c));
         o.put("endsAt", ThriveFocus.endsAt(c));
         o.put("durationMin", ThriveFocus.durationMin(c));
+        o.put("durationSec", ThriveFocus.durationSec(c));
+        o.put("dailyEnabled", ThriveFocus.dailyEnabled(c));
+        o.put("dailyDone", ThriveFocus.dailyDone(c));
+        o.put("dailyVerified", ThriveFocus.dailyVerified(c));
+        o.put("dailyApps", ThriveFocus.dailyApps(c));
         o.put("strict", ThriveFocus.strict(c));
         JSONArray apps = new JSONArray();
         JSONArray stored = ThriveFocus.apps(c);
@@ -146,7 +151,7 @@ public class ThriveFocusPlugin extends Plugin {
                 call.reject("Usage access and display over other apps are needed first.");
                 return;
             }
-            int minutes = ThriveFocus.clampMinutes(call.getInt("minutes", 45));
+            int seconds = ThriveFocus.clampSeconds(call.getInt("seconds", call.getInt("minutes",45) * 60));
             boolean strict = Boolean.TRUE.equals(call.getBoolean("strict", false));
             JSArray apps = call.getArray("apps");
             JSObject labels = call.getObject("labels", new JSObject());
@@ -174,11 +179,46 @@ public class ThriveFocusPlugin extends Plugin {
                 return;
             }
             ThriveFocus.overlayVisible = false;
-            ThriveFocus.startSession(c, minutes, strict, clean, now);
+            ThriveFocus.startSession(c, seconds, strict, clean, now);
             call.resolve(statusObject(c));
         } catch (Exception e) {
             call.reject("Focus could not start: " + String.valueOf(e.getMessage()), e);
         }
+    }
+
+    @PluginMethod
+    public void setDaily(PluginCall call) {
+        Context c=getContext();
+        boolean enabled=Boolean.TRUE.equals(call.getBoolean("enabled",false));
+        try {
+            if (enabled && (!ThriveFocus.hasUsageAccess(c) || !ThriveFocus.canDrawOverlays(c))) {
+                call.reject("Allow usage access and display over other apps first."); return;
+            }
+            JSArray selected=call.getArray("apps");
+            JSObject labels=call.getObject("labels",new JSObject());
+            JSONArray clean=new JSONArray(); Set<String> seen=new HashSet<>();
+            if (selected!=null) for(int i=0;i<selected.length();i++) {
+                String pkg=selected.optString(i,"");
+                if(pkg.isEmpty() || !seen.add(pkg) || ThriveFocus.isProtected(c,pkg) || !ThriveFocus.isInstalled(c,pkg)) continue;
+                JSONObject row=new JSONObject();row.put("pkg",pkg);row.put("label",labels.optString(pkg,pkg));clean.put(row);
+            }
+            if(enabled && clean.length()==0) { call.reject("Choose at least one app first."); return; }
+            ThriveFocus.setDaily(c,enabled,clean);
+            call.resolve(statusObject(c));
+        } catch(Exception e) { call.reject("Could not update daily Focus: "+e.getMessage(),e); }
+    }
+
+    @PluginMethod
+    public void networkStatus(PluginCall call) {
+        JSObject out=new JSObject();
+        try {
+            android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.Network n=cm==null?null:cm.getActiveNetwork();
+            android.net.NetworkCapabilities cap=n==null?null:cm.getNetworkCapabilities(n);
+            out.put("connected",cap!=null && cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) && cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+            out.put("networkAvailable",cap!=null);
+        } catch(Exception e) { call.reject("Network status unavailable",e); return; }
+        call.resolve(out);
     }
 
     @PluginMethod
