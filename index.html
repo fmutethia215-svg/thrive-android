@@ -273,7 +273,7 @@ async function aiSend(){let i=$('#aiin'),t=i.value.trim();if(!t)return;i.value='
 /* ===== v5: multi-provider AI (Gemini free, Groq free, Claude) ===== */
 const AIP={gemini:['Google Gemini (free)','gemini-flash-latest','https://aistudio.google.com/apikey'],groq:['Groq (free)','llama-3.3-70b-versatile','https://console.groq.com/keys'],claude:['Claude (paid)','claude-sonnet-5-5','https://console.anthropic.com']};
 /* v22.1 build marker: shown in Settings so an old cached copy is easy to spot. */
-window.THRIVE_BUILD='25.0.0';
+window.THRIVE_BUILD='25.0.1';
 /* v22: keys lose spaces, line breaks and invisible characters; Gemini falls back through current models. */
 const aiClean=s=>String(s==null?'':s).replace(/[\s\u00A0\u180E\u200B-\u200F\u2028\u2029\u2060\uFEFF]/g,'');
 try{for(let i=localStorage.length-1;i>=0;i--){const n=localStorage.key(i);if(n&&n.indexOf('thrive_ai_key_')===0){const v=localStorage.getItem(n)||'',c=aiClean(v);if(c!==v){if(c)localStorage.setItem(n,c);else localStorage.removeItem(n)}}}}catch(_){}

@@ -1,6 +1,6 @@
 {
   "name": "thrive-android-app",
-  "version": "25.0.0",
+  "version": "25.0.1",
   "private": true,
   "type": "module",
   "description": "Thrive personal growth app: Health and Move hub with live workouts and meals, Journal with voice typing and AI pictures, Clock with native Android Focus mode, per-item cloud sync, reminders, all-day steps and Health Connect",
@@ -8,7 +8,7 @@
     "build": "vite build",
     "android:add": "cap add android",
     "android:setup": "npm run build && cap add android && node scripts/patch-android-manifest.mjs && node scripts/configure-release.mjs && cap sync android",
-    "android:sync": "npm run build && cap sync android",
+    "android:sync": "npm run build && node scripts/patch-android-manifest.mjs && cap sync android",
     "android:open": "cap open android",
     "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "android:bundle": "npm run android:sync && node scripts/configure-release.mjs && cd android && ./gradlew bundleRelease"

@@ -1,8 +1,12 @@
-# Thrive v25.0 Android build kit
+# Thrive v25.0.1 Android build kit
 
 This kit builds the Thrive Android app. It uses the same `index.html` as the Thrive website, wrapped in a Capacitor Android shell that adds native Android Back, all-day step counting, the phone's own speech service for Journal voice typing, local reminders, Health Connect, all-day steps, home-screen widgets, Clock → **Focus** (native app blocker) and saving/sharing files.
 
 v25 adds a fully integrated calendar, faster and deduplicated news requests, shorter AI request paths, native internet connectivity status, precise Focus duration (1 second–23:59:59) and an optional daily movement challenge. Focus appears only in the installed Android app because a website cannot block other apps.
+
+### v25.0.1 daily challenge hotfix
+
+Rebuild and install the Android APK (version name 25.0.1, version code at least 26). The sync command now refreshes the Java bridge, so the daily challenge method is included even when reusing a generated Android project. The Focus card displays any permission, old-bridge, or service startup error rather than silently doing nothing.
 
 ### v25 setup notes
 

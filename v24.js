@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '25.0.0';
+  var VERSION = '25.0.1';
   try { window.THRIVE_BUILD = VERSION; } catch (_) {}
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -686,7 +686,7 @@
   var RING_C = 2 * Math.PI * 92;
   var Foc = {
     checked: false, loading: false, busy: false, error: '', custom: false, ending: false,
-    status: null, appsList: null, appsLoading: false, appsError: '', draft: {}, tickCount: 0, pollAt: 0
+    dailyError: '', dailyBusy: false, revision: 0, status: null, appsList: null, appsLoading: false, appsError: '', draft: {}, tickCount: 0, pollAt: 0
   };
   var PRESET_WORDS = {
     social: /instagram|tiktok|facebook|twitter|snapchat|threads|reddit|linkedin|tumblr|pinterest|discord|mastodon|bluesky|com\.twitter|com\.facebook|com\.instagram|(^|\W)x($|\W)/i,
@@ -761,17 +761,38 @@
   }
   function dailyFocusHtml(st,apps) {
     var active=!!st.dailyEnabled, done=!!st.dailyDone;
-    return '<div class="v25-daily"><div class="v25-daily-head"><span class="v25-daily-icon" aria-hidden="true">◎</span><div><b>Daily movement challenge</b><small>'+(active?(done?(st.dailyVerified?'Verified today':'Skipped today'):'Ready for today'):'Optional · once per day')+'</small></div><button type="button" class="v24-toggle" role="switch" aria-label="Daily movement challenge" aria-checked="'+active+'" data-foc="daily-toggle"'+(Foc.busy?' disabled':'')+'></button></div><p>When enabled, selected apps show a private camera-verified 10-push-up challenge once each day. Completing or skipping the challenge opens those apps for the day. A timed Focus session remains a separate block.</p></div>';
+    var status = Foc.dailyBusy ? 'Updating…' : (active ? (done ? (st.dailyVerified ? 'Verified today' : 'Skipped today') : 'Ready for today') : 'Optional · once per day');
+    var diagnostic = Foc.dailyError || (typeof st.dailyEnabled !== 'boolean' ? 'The installed Android bridge is out of date. Install the v25.0.1 APK.' : '');
+    return '<div class="v25-daily"><div class="v25-daily-head"><span class="v25-daily-icon" aria-hidden="true">◎</span><div><b>Daily movement challenge</b><small aria-live="polite">'+esc(status)+'</small></div><button type="button" class="v24-toggle" role="switch" aria-label="Daily movement challenge" aria-checked="'+active+'" data-foc="daily-toggle"'+(Foc.busy||Foc.dailyBusy?' disabled':'')+'></button></div><p>When enabled, selected apps show a private camera-verified 10-push-up challenge once each day. Completing or skipping the challenge opens those apps for the day. A timed Focus session remains a separate block.</p>'+(diagnostic?'<p class="v25-daily-error" role="alert">'+esc(diagnostic)+'</p>':'')+'</div>';
   }
   function applyDaily(enabled) {
-    if(Foc.busy||!hasFocusBridge()||!window.ThriveFocus.setDaily)return;
+    if(Foc.dailyBusy||Foc.busy)return Promise.resolve();
+    Foc.dailyError='';
     var fx=focusPrefs(),st=Foc.status||{};
-    if(enabled&&(!st.overlay||!st.usageAccess||!fx.apps.length)){say('Choose apps and enable Focus permissions first.');return;}
+    function fail(message){Foc.dailyError=message;paintFocus();say(message);}
+    if(!hasFocusBridge()||typeof window.ThriveFocus.setDaily!=='function'||typeof st.dailyEnabled!=='boolean'){
+      fail('The daily challenge requires the updated Android APK. Rebuild and install v25.0.1.');return Promise.resolve();
+    }
+    if(enabled&&(!st.overlay||!st.usageAccess||!fx.apps.length)){
+      fail('Choose at least one app and allow usage access and display over other apps first.');return Promise.resolve();
+    }
     var labels={};fx.apps.forEach(function(a){labels[a.pkg]=a.label;});
-    Foc.busy=true;paintFocus();
-    window.ThriveFocus.setDaily({enabled:enabled,apps:fx.apps.map(function(a){return a.pkg;}),labels:labels}).then(function(result){
-      Foc.status=result;Foc.busy=false;paintFocus();say(enabled?'Daily challenge enabled.':'Daily challenge disabled.');
-    }).catch(function(e){Foc.busy=false;paintFocus();say(String(e&&e.message||e));});
+    Foc.dailyBusy=true;Foc.busy=true;Foc.revision++;paintFocus();
+    var timeoutId;
+    function call() { return Promise.resolve().then(function(){return window.ThriveFocus.setDaily({enabled:enabled,apps:fx.apps.map(function(a){return a.pkg;}),labels:labels});}); }
+    return Promise.race([call(),new Promise(function(_,reject){timeoutId=setTimeout(function(){reject(new Error('Android did not confirm the change. Reopen Thrive and try again.'));},10000);})])
+      .then(function(result){
+        if(!result||typeof result.dailyEnabled!=='boolean')throw new Error('The installed Android bridge is outdated. Rebuild and install v25.0.1.');
+        Foc.status=result;
+        if(result.dailyEnabled!==enabled)throw new Error('Android did not save the setting. Please try again.');
+        say(enabled?'Daily challenge enabled.':'Daily challenge disabled.');
+      }).catch(function(e){
+        var m=String(e&&e.message||e||'Unknown Android error');
+        if(/not implemented|not available|unimplemented|not found/i.test(m))m='The installed Android bridge is outdated. Rebuild and install v25.0.1.';
+        Foc.dailyError=m;say(m);
+      }).finally(function(){
+        clearTimeout(timeoutId);Foc.busy=false;Foc.dailyBusy=false;Foc.revision++;paintFocus();
+      });
   }
   function focusSetupHtml(st) {
     var fx = focusPrefs(), apps = fx.apps, dur = num(fx.durationSec) || 2700, strict = !!fx.strict;
@@ -845,17 +866,19 @@
   }
   function refreshFocus(silent) {
     if (!hasFocusBridge()) return Promise.resolve();
-    if (Foc.loading) return Promise.resolve();
+    if (Foc.loading || Foc.dailyBusy) return Promise.resolve();
+    var revision = Foc.revision;
     Foc.loading = true;
     return Promise.resolve().then(function () { return window.ThriveFocus.status(); }).then(function (st) {
+      if (revision !== Foc.revision) return;
       if (st && typeof st === 'object') { Foc.status = st; if(st.dailyEnabled&&Array.isArray(st.dailyApps)&&!focusPrefs().apps.length)focusPrefs().apps=st.dailyApps; Foc.checked = true; Foc.error = ''; mergeFocusHistory(st); }
       else if (!Foc.checked) { Foc.error = 'The Focus service did not answer. Try again.'; }
     }).catch(function (e) {
-      if (!Foc.checked) Foc.error = String((e && e.message) || e || 'Focus could not be checked.');
+      if (revision === Foc.revision && !Foc.checked) Foc.error = String((e && e.message) || e || 'Focus could not be checked.');
       console.warn('Focus status', e);
     }).then(function () {
       Foc.loading = false;
-      if (onFocusTab()) paintFocus();
+      if (onFocusTab() && revision === Foc.revision && !Foc.dailyBusy) paintFocus();
     });
   }
 

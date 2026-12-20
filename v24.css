@@ -670,3 +670,5 @@ body.v24-sheet-open{overflow:hidden}
 @media(max-width:420px){#main .v25-cal-top{padding:17px}#main .v25-cal-day{min-height:52px;padding:3px}#main .v25-cal-day.selected{padding:2px}#main .v25-month-toolbar h2{font-size:18px}#main .v25-month-grid{gap:3px}#main .v25-month-actions button{padding:7px 9px}.v25-cal-fields{grid-template-columns:1fr}}
 
 #main .v25-news-summary{margin:12px 0;padding:12px;border:1px solid var(--line);background:var(--pale);border-radius:14px;font-size:13px;white-space:pre-wrap}#main .v25-news-summary p{margin:7px 0 0;line-height:1.5}
+
+#main .v25-daily .v25-daily-error{color:#ffd0b8;border:1px solid #8f634c;background:#402e30;border-radius:9px;padding:8px;overflow-wrap:anywhere}
