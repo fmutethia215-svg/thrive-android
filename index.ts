@@ -17,8 +17,8 @@ Deno.serve(async (req: Request) => {
     const anon = Deno.env.get("SUPABASE_ANON_KEY");
     const key = Deno.env.get("THRIVE_AI_API_KEY");
     const provider = (Deno.env.get("THRIVE_AI_PROVIDER") || "gemini").toLowerCase(); // gemini | openai | anthropic
-    const model = Deno.env.get("THRIVE_AI_MODEL") || (provider === "openai" ? "gpt-4o-mini" : provider === "anthropic" ? "claude-sonnet-5-5" : "gemini-3.6-flash");
-    const fastModel = Deno.env.get("THRIVE_AI_FAST_MODEL") || (provider === "openai" ? "gpt-4o-mini" : provider === "anthropic" ? "claude-haiku-5-5" : "gemini-3.5-flash-lite");
+    const model = Deno.env.get("THRIVE_AI_MODEL") || (provider === "openai" ? "gpt-4o-mini" : provider === "anthropic" ? "claude-sonnet-5-5" : "gemini-flash-latest");
+    const fastModel = Deno.env.get("THRIVE_AI_FAST_MODEL") || (provider === "openai" ? "gpt-4o-mini" : provider === "anthropic" ? "claude-haiku-4-5" : "gemini-flash-lite-latest");
     const base = (Deno.env.get("THRIVE_AI_BASE_URL") || "https://api.openai.com/v1").replace(/\/+$/, ""); // any OpenAI-compatible server
     if (!url || !anon || !key) return new Response(JSON.stringify({ error: "AI server secret is not configured" }), { status: 503, headers: cors });
     const sb = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false } });
@@ -37,13 +37,14 @@ Deno.serve(async (req: Request) => {
     const fast = body.fast === true;
     // Keep a model the owner chose in THRIVE_AI_MODEL unless they also set THRIVE_AI_FAST_MODEL.
     const useModel = fast && (Deno.env.get("THRIVE_AI_FAST_MODEL") || !Deno.env.get("THRIVE_AI_MODEL")) ? fastModel : model;
-    const timeout = () => AbortSignal.timeout(fast ? 25000 : 50000);
-    const messages = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
+    const deadline=Date.now()+(fast?18000:37000);
+    const timeout = () => AbortSignal.timeout(Math.max(1,deadline-Date.now()));
+    const messages = Array.isArray(body.messages) ? body.messages.slice(-8) : [];
     const system = typeof body.system === "string" ? body.system.slice(0, 12000) : "You are Thrive, a practical personal-growth assistant.";
     if (!messages.length || !messages.every((m: any) => ["user","assistant"].includes(m.role) && typeof m.content === "string")) {
       return new Response(JSON.stringify({ error: "Invalid messages" }), { status: 400, headers: cors });
     }
-    const maxTokens = Math.min(Math.max(Number(body.max_tokens) || (fast ? 600 : 1200), 200), 2000);
+    const maxTokens = Math.min(Math.max(Number(body.max_tokens) || (fast ? 500 : 1000), 200), 2000);
     let answer = "", sources: any[] = [];
     if (provider === "gemini") {
       const ask = (m: string, quick: boolean) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
@@ -58,12 +59,12 @@ Deno.serve(async (req: Request) => {
         })
       });
       // A refused setting is retried plain once; a missing or retired model falls back through current ones.
-      const chain = [useModel, model, "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"].filter((x, i, a) => x && a.indexOf(x) === i);
+      const chain = [useModel, model, "gemini-flash-latest"].filter((x, i, a) => x && a.indexOf(x) === i).slice(0,2);
       const keyBad = async (r: Response) => r.status === 401 || r.status === 403 || /api[ _-]?key/i.test(await r.clone().text().catch(() => ""));
-      const gone = async (r: Response) => !r.ok && (r.status === 404 || (r.status === 400 && !(await keyBad(r))));
+      const gone = async (r: Response) => !r.ok && (r.status === 404 || (r.status === 400 && !(await keyBad(r)) && /model.*(not found|not supported|unavailable|retired|deprecated)/i.test(await r.clone().text().catch(()=>""))));
       let upstream = await ask(chain[0], true);
-      if (upstream.status === 400 && !(await keyBad(upstream))) upstream = await ask(chain[0], false);
-      for (let i = 1; i < chain.length && (await gone(upstream)); i++) upstream = await ask(chain[i], false);
+      if (upstream.status === 400 && !(await keyBad(upstream)) && /thinking|unknown field|generation.config/i.test(await upstream.clone().text().catch(()=>""))) upstream = await ask(chain[0], false);
+      for (let i = 1; i < chain.length && Date.now()+1000<deadline && (await gone(upstream)); i++) upstream = await ask(chain[i], false);
       const result = await upstream.json();
       if (!upstream.ok) return new Response(JSON.stringify({ error: "AI provider request failed", status: upstream.status, detail: result?.error?.message || "Check provider key, model and quota." }), { status: 502, headers: cors });
       answer = (result.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
@@ -83,7 +84,7 @@ Deno.serve(async (req: Request) => {
         method: "POST",
         signal: timeout(),
         headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model: provider === "openai" && !Deno.env.get("THRIVE_AI_BASE_URL") ? useModel : model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...messages.map((m: any) => ({ role: m.role, content: m.content.slice(0, 8000) }))] })
+        body: JSON.stringify({ model: provider === "openai" && !Deno.env.get("THRIVE_AI_BASE_URL") ? useModel : model, ...(provider === "openai" && !Deno.env.get("THRIVE_AI_BASE_URL") ? {max_completion_tokens:maxTokens}:{max_tokens:maxTokens}), messages: [{ role: "system", content: system }, ...messages.map((m: any) => ({ role: m.role, content: m.content.slice(0, 8000) }))] })
       });
       const result = await upstream.json();
       if (!upstream.ok) return new Response(JSON.stringify({ error: "AI provider request failed", status: upstream.status, detail: result?.error?.message || "Check provider key, model and quota." }), { status: 502, headers: cors });

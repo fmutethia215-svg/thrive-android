@@ -17,13 +17,14 @@ const reply = (body: unknown, status = 200, extra: Record<string, string> = {}) 
 // Small in-memory cache: the same feed is fetched from Google at most once every 10 minutes per instance.
 const cache = new Map<string, { at: number; items: unknown[] }>();
 const TTL = 10 * 60 * 1000;
+const inFlight = new Map<string, Promise<unknown[]>>();
 
 function decode(s: string): string {
   return s
     .replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n)||0)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n,16)||0)))
     .replace(/&amp;/g, "&")
     .trim();
 }
@@ -51,22 +52,29 @@ Deno.serve(async (req: Request) => {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return reply({ items: hit.items, cached: true }, 200, { "Cache-Control": "max-age=300" });
   try {
-    const upstream = await fetch(key, {
-      headers: { "user-agent": "Mozilla/5.0 (compatible; ThriveNews/1.0)", accept: "application/rss+xml, application/xml;q=0.9, */*;q=0.5" },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!upstream.ok) return reply({ error: "Google News returned HTTP " + upstream.status }, 502);
-    const xml = await upstream.text();
-    const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 60).map((m) => ({
-      title: pick(m[1], "title"),
-      link: pick(m[1], "link"),
-      pubDate: pick(m[1], "pubDate"),
-      author: pick(m[1], "source"),
-    })).filter((i) => i.title);
-    cache.set(key, { at: Date.now(), items });
-    if (cache.size > 300) cache.delete(cache.keys().next().value as string);
-    return reply({ items }, 200, { "Cache-Control": "max-age=300" });
+    let pending=inFlight.get(key);
+    if(!pending) {
+      pending=(async()=>{
+        const upstream=await fetch(key,{
+          headers:{"user-agent":"Mozilla/5.0 (compatible; ThriveNews/2.0)",accept:"application/rss+xml, application/xml;q=0.9, */*;q=0.5"},
+          signal:AbortSignal.timeout(4800),redirect:"error"
+        });
+        if(!upstream.ok)throw Error("Google News returned HTTP "+upstream.status);
+        const xml=await upstream.text();
+        const items=[...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].slice(0,60).map(m=>({
+          title:pick(m[1],"title"),link:pick(m[1],"link"),pubDate:pick(m[1],"pubDate"),author:pick(m[1],"source")
+        })).filter(i=>i.title&&/^https?:\/\//i.test(i.link));
+        if(!items.length)throw Error("No headlines returned");
+        cache.set(key,{at:Date.now(),items});
+        if(cache.size>300)cache.delete(cache.keys().next().value as string);
+        return items;
+      })();
+      inFlight.set(key,pending);
+    }
+    try {return reply({items:await pending},200,{"Cache-Control":"max-age=300"});}
+    finally {if(inFlight.get(key)===pending)inFlight.delete(key);}
   } catch (_) {
-    return reply({ error: "Could not reach Google News." }, 504);
+    if(hit && hit.items.length)return reply({items:hit.items,cached:true,stale:true});
+    return reply({error:"Could not reach Google News."},504);
   }
 });

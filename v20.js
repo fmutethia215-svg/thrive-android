@@ -555,7 +555,7 @@
         ['dashboard', '⌂', 'Today'],
         ['health', '♥', 'Fitness'],
         ['journal', '✎', 'Journal'],
-        ['finance', '$', 'Money'],
+        ['calendar', '▦', 'Calendar'],
         ['more', '☰', 'More']
       ].map(([p, i, l]) => `<button type="button" data-p="${p}" aria-label="${l}"><span aria-hidden="true">${i}</span>${l}</button>`).join('');
     }
@@ -565,10 +565,10 @@
       more.innerHTML = [
         ['workout', '🏋 Exercise'],
         ['progress', '↗ Progress'],
+        ['finance', '$ Money'],
         ['clock', '◷ Clock'],
         ['settings', '⚙ Settings']
       ].map(([p, l]) => `<button type="button" data-p="${p}">${l}</button>`).join('')
-        + '<button type="button" data-tv20-action="ics" data-p="dashboard">📅 Add tasks to calendar</button>'
         + '<button type="button" data-tv20-action="report" data-p="dashboard">🛠 Report a problem</button>';
     }
     $$('#v9-more button[data-p="learn"]').forEach(b => b.remove());
@@ -839,7 +839,7 @@
     const steps = [
       { t: 'Welcome to Thrive', p: 'A calm place for your day: tasks, fitness, journal and money. Everything saves on this device first, then syncs to your account.', list: ['Your data stays yours.', 'Cloud sync is per item, so two devices do not overwrite each other.', 'You can export a backup at any time.'] },
       { t: 'Your five tabs', p: 'The bottom bar keeps the important things close.', list: ['Today — your plan and quick add.', 'Fitness — steps, workouts and health.', 'Journal — notes, voice typing and AI.', 'Money — income, spending and savings.', 'More — progress, clock and settings.'] },
-      { t: 'Make it fit you', p: 'In Settings you can choose reminder times, larger text, reduced motion, calendar export and a “Report a problem” button.', list: ['Reminders for water, workouts and evening review.', '48 px tap targets and screen-reader labels.', 'A problem report copies recent errors, never your private notes.'] }
+      { t: 'Make it fit you', p: 'In Settings you can choose reminder times, larger text, reduced motion, the integrated Calendar and a “Report a problem” button.', list: ['Reminders for water, workouts and evening review.', '48 px tap targets and screen-reader labels.', 'A problem report copies recent errors, never your private notes.'] }
     ];
     let i = 0;
     const box = document.createElement('div');
@@ -948,7 +948,7 @@
     if (!$('#tv20-sync')) {
       grid.insertAdjacentHTML('beforeend', cardHTML('tv20-sync', '☁ Sync, calendar and help',
         '<p class="tv20-status" id="tv20-sync-status">Checking sync…</p>'
-        + '<div class="tv20-actions"><button type="button" id="tv20-sync-now">Sync now</button><button type="button" class="alt" id="tv20-ics">Add tasks to calendar (.ics)</button><button type="button" class="alt" id="tv20-report">Report a problem</button><button type="button" class="line" id="tv20-guide">Show welcome guide</button></div>'
+        + '<div class="tv20-actions"><button type="button" id="tv20-sync-now">Sync now</button><button type="button" class="alt" id="tv20-ics">Open Calendar</button><button type="button" class="alt" id="tv20-report">Report a problem</button><button type="button" class="line" id="tv20-guide">Show welcome guide</button></div>'
         + '<label class="tv20-toggle"><input type="checkbox" id="tv20-attachments" ' + ((!db.set || db.set.cloudAttachments !== false) ? 'checked' : '') + '> Upload Journal attachments to cloud storage</label>'
         + '<p class="tv20-note" id="tv20-sync-note">One row is saved for each task, note, money entry, meal, workout and health day. That lets two devices merge changes instead of replacing everything.</p>'));
     }
@@ -986,7 +986,7 @@
       catch (e) { say('Could not sync right now. Your data is still saved on this device.'); }
       finally { syncNow.disabled = false; }
     };
-    const ics = $('#tv20-ics'); if (ics) ics.onclick = () => window.thriveExportICS();
+    const ics = $('#tv20-ics'); if (ics) ics.onclick = () => go('calendar');
     const report = $('#tv20-report'); if (report) report.onclick = () => window.thriveReportProblem();
     const guide = $('#tv20-guide'); if (guide) guide.onclick = () => window.thriveShowGuide();
     const att = $('#tv20-attachments');
@@ -1134,10 +1134,14 @@
   async function streamAI(ms, key, system, onDelta) {
     const provider = (typeof aiProv === 'function' ? aiProv() : 'gemini');
     if (provider === 'custom') throw Error('Streaming is not available for a custom server; using the normal request.');
-    const model = localStorage.getItem('thrive_ai_model') || (typeof AIP !== 'undefined' && AIP[provider] ? AIP[provider][1] : 'gemini-3.6-flash');
+    const chosen = localStorage.getItem('thrive_ai_model') || (typeof AIP !== 'undefined' && AIP[provider] ? AIP[provider][1] : 'gemini-flash-latest');
+    const lastUser=ms.filter(m=>m.role==='user').slice(-1)[0];
+    const quick=!!lastUser && String(lastUser.content).length<420 && !/essay|detailed|step by step|write |expand|plan for/i.test(lastUser.content);
+    const model=(!localStorage.getItem('thrive_ai_model')&&quick&&typeof window.thriveV19Model==='function')?window.thriveV19Model(provider,chosen,true):chosen;
+    const max=quick?500:1000;
     const sys = system || (typeof aiSys === 'function' ? aiSys() : '');
     const ctl = new AbortController();
-    const tm = setTimeout(() => ctl.abort(), 40000);
+    const tm = setTimeout(() => ctl.abort(), quick ? 20000 : 40000);
     let full = '';
     const add = txt => { if (!txt) return; full += txt; try { onDelta(full); } catch (_) {} };
     try {
@@ -1149,7 +1153,7 @@
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: sys }] },
             contents: ms.map(x => ({ role: x.role === 'user' ? 'user' : 'model', parts: [{ text: x.content }] })),
-            generationConfig: Object.assign({ maxOutputTokens: 700, temperature: 0.5 }, /^(?:models\/)?gemini-2(?:\.\d+)?-flash/i.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+            generationConfig: Object.assign({ maxOutputTokens: max, temperature: 0.5 }, /^(?:models\/)?gemini-2(?:\.\d+)?-flash/i.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {})
           })
         });
         if (!res.ok) { const j = await res.json().catch(() => ({})); throw Error((typeof aiErr === 'function' ? aiErr(res.status, j.error && j.error.message) : 'AI request failed (' + res.status + ')')); }
@@ -1159,7 +1163,7 @@
         const res = await fetch(url, {
           method: 'POST', signal: ctl.signal,
           headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-          body: JSON.stringify({ model, stream: true, max_tokens: 700, messages: [{ role: 'system', content: sys }, ...ms] })
+          body: JSON.stringify({ model, stream: true, ...(provider==='openai'?{max_completion_tokens:max}:{max_tokens:max}), messages: [{ role: 'system', content: sys }, ...ms] })
         });
         if (!res.ok) { const j = await res.json().catch(() => ({})); throw Error((typeof aiErr === 'function' ? aiErr(res.status, j.error && j.error.message) : 'AI request failed (' + res.status + ')')); }
         await readSSE(res, obj => { const d = obj.choices && obj.choices[0] && obj.choices[0].delta; if (d && d.content) add(d.content); });
@@ -1167,20 +1171,21 @@
         const res = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST', signal: ctl.signal,
           headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-          body: JSON.stringify({ model, max_tokens: 700, system: sys, messages: ms, stream: true })
+          body: JSON.stringify({ model, max_tokens: max, system: sys, messages: ms, stream: true })
         });
         if (!res.ok) { const j = await res.json().catch(() => ({})); throw Error((typeof aiErr === 'function' ? aiErr(res.status, j.error && j.error.message) : 'AI request failed (' + res.status + ')')); }
         await readSSE(res, obj => { if (obj.type === 'content_block_delta' && obj.delta && obj.delta.text) add(obj.delta.text); });
       }
       if (!full.trim()) throw Error('The AI returned no text.');
       return full;
-    } finally { clearTimeout(tm); }
+    } catch(e) { if(full.trim())return full+'\n\n(Response interrupted. Try again if needed.)';throw e; } finally { clearTimeout(tm); }
   }
   window.thriveAIStream = streamAI;
 
   if (typeof aiPush === 'function' && typeof aiLocal === 'function' && typeof aiKey === 'function') {
+    let aiSending=false;
     window.aiSend = async function () {
-      const input = $('#aiin'); if (!input) return;
+      const input = $('#aiin'); if (!input || aiSending) return;
       const text = input.value.trim(); if (!text) return;
       input.value = '';
       aiPush('me', text);
@@ -1197,14 +1202,15 @@
         else ms.push({ role, content: m.t });
       });
       while (ms.length && ms[0].role !== 'user') ms.shift();
-      aiPush('ai', 'Thinking…');
+      aiSending=true; aiPush('ai', 'Thinking…');
       const bubble = () => { const all = $$('#aimsgs .bub.ai'); return all[all.length - 1] || null; };
       const paint = txt => { const b = bubble(); if (b) { b.innerHTML = E(txt).replace(/\n/g, '<br>'); const box = $('#aimsgs'); if (box) box.scrollTop = box.scrollHeight; } };
       const finish = txt => { aiH[aiH.length - 1] = { r: 'ai', t: txt }; paint(txt); };
       try { window.thriveAiBusy && window.thriveAiBusy.start(); } catch (_) {}
+      let attemptedStream=false;
       try {
-        if (key !== '__THRIVE_SERVER__' && navigator.onLine) {
-          let last = 0;
+        if (key !== '__THRIVE_SERVER__' && window.ThriveOnline!==false && navigator.onLine && ['gemini','groq','openai','claude'].includes(typeof aiProv === 'function'?aiProv():'')) {
+          attemptedStream=true;let last = 0;
           const full = await streamAI(ms, key, (typeof aiSys === 'function' ? aiSys() : ''), txt => {
             if (Date.now() - last < 60) return;
             last = Date.now(); paint(txt);
@@ -1216,7 +1222,8 @@
         }
       } catch (streamErr) {
         try {
-          const out = await aiCall(ms, key);
+          if(!attemptedStream||key==='__THRIVE_SERVER__'||window.ThriveOnline===false||!navigator.onLine||/abort|timed out|too long|429|limit|key|unauthorized/i.test(String(streamErr&&streamErr.message||streamErr)))throw streamErr;
+          const out = await aiCall(ms, key,undefined,{fast:false});
           finish(out);
         } catch (err) {
           const why = String((err && err.message) || '');
@@ -1227,6 +1234,7 @@
           }
         }
       } finally {
+        aiSending=false;
         try { window.thriveAiBusy && window.thriveAiBusy.end(); } catch (_) {}
       }
     };
@@ -1285,9 +1293,9 @@
       const b = document.createElement('button');
       b.type = 'button'; b.id = 'tv20TaskIcs'; b.className = 'line';
       b.textContent = '📅 Calendar';
-      b.setAttribute('aria-label', 'Add tasks to your phone calendar');
+      b.setAttribute('aria-label', 'Open Thrive Calendar');
       b.style.minHeight = '40px';
-      b.onclick = () => window.thriveExportICS();
+      b.onclick = () => go('calendar');
       head.appendChild(b);
     }
   }

@@ -1,3 +1,9 @@
+# Thrive v25 AI & news deployment update
+
+For v25, redeploy the updated root `index.ts` as the Supabase Edge Function named **thrive-ai**, and `thrive-news.ts` as **thrive-news** (news can be deployed with JWT verification disabled as before). Keep your existing secret keys and explicit custom model configuration. The updated client uses fast models for short prompts, bounded timeout and model fallback, and on-device provider streaming where supported. The news component loads RSS directly through the proxy, retains saved headlines during refresh and deduplicates requests. AI summaries are separate from source headlines.
+
+The older v23 deployment notes below are retained for historical setup context. v25 keeps the existing filenames so no directory layout changes are needed.
+
 # Thrive v23.0.0 — what changed
 
 ## Journal

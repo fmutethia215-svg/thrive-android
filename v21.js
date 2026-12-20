@@ -289,7 +289,7 @@
     } catch (e) { console.warn('Task notification', e); }
   }
   function tickReminders() {
-    if (!ready()) return;
+    if (!ready() || window.ThriveNativeTaskReminders) return;
     var now = Date.now(), changed = false;
     (db.tasks || []).forEach(function (t) {
       if (!t.remindAt || t.done || t.remindFired) return;
@@ -311,7 +311,7 @@
     nativeSyncAt = now;
     var list = (db.tasks || []).filter(function (t) {
       return !t.done && t.remindAt && new Date(t.remindAt).getTime() > Date.now() - 60000;
-    }).slice(0, 60).map(function (t) {
+    }).sort(function(a,b){return new Date(a.remindAt)-new Date(b.remindAt);}).slice(0, 60).map(function (t) {
       return { id: t.id, title: t.title, body: t.notes || 'A task you planned in Thrive.', at: t.remindAt };
     });
     try { await window.ThriveNativeTaskReminders.sync(list); } catch (e) { console.warn('Task reminder sync', e); }

@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '24.0.0';
+  var VERSION = '25.0.0';
   try { window.THRIVE_BUILD = VERSION; } catch (_) {}
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -51,7 +51,7 @@
     catch (_) { return todayStr(); }
   }
   function weightKg() { try { if (typeof window.thriveWeightKg === 'function') { var w = num(window.thriveWeightKg()); if (w > 20) return w; } } catch (_) {} return 70; }
-  function uid() { try { if (typeof window.uid === 'function') return window.uid(); } catch (_) {} try { if (typeof uid === 'function') return uid(); } catch (_) {} return 'v24' + Date.now() + Math.floor(Math.random() * 1000); }
+  function uid() { try { if (typeof window.uid === 'function' && window.uid!==uid) return window.uid(); } catch (_) {} try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (_) {} return 'v25' + Date.now() + Math.floor(Math.random() * 1000000); }
   function closeSheetSafe() { try { if (typeof closeSheet === 'function') closeSheet(true); } catch (_) {} }
 
   /* ============================================================
@@ -698,7 +698,8 @@
     var d = dbx() || {}; d.focus = d.focus && typeof d.focus === 'object' ? d.focus : {};
     if (!Array.isArray(d.focus.apps)) d.focus.apps = [];
     d.focus.apps = d.focus.apps.filter(function (a) { return a && (typeof a === 'string' || a.pkg); }).map(function (a) { return typeof a === 'string' ? { pkg: a, label: a } : { pkg: String(a.pkg), label: String(a.label || a.pkg) }; });
-    if (!(num(d.focus.duration) >= 5)) d.focus.duration = 45;
+    if (!(num(d.focus.durationSec) >= 1)) d.focus.durationSec = Math.max(1, Math.round((num(d.focus.duration)||45)*60));
+    d.focus.durationSec=clamp(Math.round(d.focus.durationSec),1,86399);
     d.focus.strict = !!d.focus.strict;
     return d.focus;
   }
@@ -727,7 +728,7 @@
       if (!h) return;
       var key = String(h.id || h.startedAt || ''); if (!key || have[key]) return;
       var mins = Math.max(0, Math.round(num(h.minutes)));
-      d.focusSessions.push({ id: key, startedAt: num(h.startedAt), endedAt: num(h.endedAt), minutes: mins, plannedMin: num(h.plannedMin) || mins, strict: !!h.strict, apps: num(h.apps), completed: !!h.completed });
+      d.focusSessions.push({ id: key, startedAt: num(h.startedAt), endedAt: num(h.endedAt), minutes: mins, seconds: num(h.seconds)||mins*60, plannedMin: num(h.plannedMin) || mins, strict: !!h.strict, apps: num(h.apps), completed: !!h.completed });
       have[key] = 1; changed = true;
     });
     if (changed) {
@@ -745,7 +746,7 @@
     return '<div class="v24-fhist">' + head + list.slice(0, 5).map(function (s) {
       var dt = new Date(num(s.startedAt));
       var when = isNaN(dt.getTime()) ? '' : dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ', ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
-      return '<div class="v24-frow"><span><b>' + num(s.minutes) + ' min · ' + (s.completed ? 'Completed' : 'Ended early') + '</b><small>' + esc(when) + ' · ' + (s.strict ? 'Strict' : 'Gentle') + ' mode' + (num(s.apps) ? ' · ' + num(s.apps) + ' app' + (num(s.apps) === 1 ? '' : 's') : '') + '</small></span><small>' + (s.completed ? '✓' : '—') + '</small></div>';
+      return '<div class="v24-frow"><span><b>' + mmss(num(s.seconds)||num(s.minutes)*60) + ' · ' + (s.completed ? 'Completed' : 'Ended early') + '</b><small>' + esc(when) + ' · ' + (s.strict ? 'Strict' : 'Gentle') + ' mode' + (num(s.apps) ? ' · ' + num(s.apps) + ' app' + (num(s.apps) === 1 ? '' : 's') : '') + '</small></span><small>' + (s.completed ? '✓' : '—') + '</small></div>';
     }).join('') + '</div>';
   }
   function focusPermsHtml(st) {
@@ -758,12 +759,26 @@
       return '<div class="v24-perm' + (r[3] ? ' ok' : '') + '"><span class="st" aria-hidden="true"></span><span class="txt"><b>' + esc(r[1]) + (r[3] ? ' · On' : '') + '</b><small>' + esc(r[2]) + '</small></span><button type="button" class="v24-chip" data-foc="perm" data-which="' + r[0] + '">Open settings</button></div>';
     }).join('') + '<p class="hint" style="margin:2px 0 0;font-size:12px;color:inherit;opacity:.8">Calls, messages, emergency, Settings and Thrive itself are never blocked.</p></div>';
   }
+  function dailyFocusHtml(st,apps) {
+    var active=!!st.dailyEnabled, done=!!st.dailyDone;
+    return '<div class="v25-daily"><div class="v25-daily-head"><span class="v25-daily-icon" aria-hidden="true">◎</span><div><b>Daily movement challenge</b><small>'+(active?(done?(st.dailyVerified?'Verified today':'Skipped today'):'Ready for today'):'Optional · once per day')+'</small></div><button type="button" class="v24-toggle" role="switch" aria-label="Daily movement challenge" aria-checked="'+active+'" data-foc="daily-toggle"'+(Foc.busy?' disabled':'')+'></button></div><p>When enabled, selected apps show a private camera-verified 10-push-up challenge once each day. Completing or skipping the challenge opens those apps for the day. A timed Focus session remains a separate block.</p></div>';
+  }
+  function applyDaily(enabled) {
+    if(Foc.busy||!hasFocusBridge()||!window.ThriveFocus.setDaily)return;
+    var fx=focusPrefs(),st=Foc.status||{};
+    if(enabled&&(!st.overlay||!st.usageAccess||!fx.apps.length)){say('Choose apps and enable Focus permissions first.');return;}
+    var labels={};fx.apps.forEach(function(a){labels[a.pkg]=a.label;});
+    Foc.busy=true;paintFocus();
+    window.ThriveFocus.setDaily({enabled:enabled,apps:fx.apps.map(function(a){return a.pkg;}),labels:labels}).then(function(result){
+      Foc.status=result;Foc.busy=false;paintFocus();say(enabled?'Daily challenge enabled.':'Daily challenge disabled.');
+    }).catch(function(e){Foc.busy=false;paintFocus();say(String(e&&e.message||e));});
+  }
   function focusSetupHtml(st) {
-    var fx = focusPrefs(), apps = fx.apps, dur = num(fx.duration) || 45, strict = !!fx.strict;
+    var fx = focusPrefs(), apps = fx.apps, dur = num(fx.durationSec) || 2700, strict = !!fx.strict;
     var need = !st.usageAccess || !st.overlay;
-    var durChips = [25, 45, 60].map(function (m) { return '<button type="button" class="v24-dur' + (!Foc.custom && dur === m ? ' on' : '') + '" data-foc="dur" data-m="' + m + '" aria-pressed="' + (!Foc.custom && dur === m ? 'true' : 'false') + '">' + m + '</button>'; }).join('') +
+    var durChips = [25, 45, 60].map(function (m) { return '<button type="button" class="v24-dur' + (!Foc.custom && dur === m * 60 ? ' on' : '') + '" data-foc="dur" data-m="' + m + '" aria-pressed="' + (!Foc.custom && dur === m * 60 ? 'true' : 'false') + '">' + m + '</button>'; }).join('') +
       '<button type="button" class="v24-dur' + (Foc.custom ? ' on' : '') + '" data-foc="dur-custom" aria-pressed="' + (Foc.custom ? 'true' : 'false') + '">Custom</button>';
-    var custom = Foc.custom ? '<div class="v24-custom"><input id="v24fCustomMin" type="number" min="5" max="180" inputmode="numeric" value="' + dur + '" aria-label="Custom minutes"><button type="button" class="v24-chip on" data-foc="custom-set">Set ' + dur + ' min</button></div>' : '';
+    var custom = Foc.custom ? '<div class="v25-duration"><label>Hours<input id="v25fHours" type="number" min="0" max="23" inputmode="numeric" value="' + Math.floor(dur/3600) + '"></label><label>Minutes<input id="v25fMinutes" type="number" min="0" max="59" inputmode="numeric" value="' + Math.floor(dur%3600/60) + '"></label><label>Seconds<input id="v25fSeconds" type="number" min="0" max="59" inputmode="numeric" value="' + dur%60 + '"></label><button type="button" class="v24-chip on" data-foc="custom-set">Set duration</button></div>' : '';
     var chips = apps.length ? apps.slice(0, 9).map(function (a) { return '<span class="v24-appchip"><i style="width:9px;height:9px;border-radius:50%;background:' + appColor(a.label) + ';display:inline-block" aria-hidden="true"></i>' + esc(a.label) + '</span>'; }).join('') + (apps.length > 9 ? '<span class="v24-appchip">+' + (apps.length - 9) + ' more</span>' : '')
       : '<p class="hint">No apps chosen yet. Tap Edit and pick the apps you want to stay away from during focus.</p>';
     var hint = need ? 'Allow usage access and display over other apps above to turn Focus on.'
@@ -771,17 +786,18 @@
       : 'The block starts as soon as you tap Start focus.';
     return '<h3>Focus</h3><p class="fsub">Choose what to block, then stay with one thing. A session keeps running even if you close Thrive.</p>' +
       (need ? focusPermsHtml(st) : '') +
-      '<div class="v24-ring">' + focusRing('v24fRingVal', 1) + '<div class="v24-ring-c"><b id="v24fTime">' + mmss(dur * 60) + '</b><span>' + apps.length + ' app' + (apps.length === 1 ? '' : 's') + ' · ' + (strict ? 'Strict' : 'Gentle') + ' mode</span></div></div>' +
+      '<div class="v24-ring">' + focusRing('v24fRingVal', 1) + '<div class="v24-ring-c"><b id="v24fTime">' + mmss(dur) + '</b><span>' + apps.length + ' app' + (apps.length === 1 ? '' : 's') + ' · ' + (strict ? 'Strict' : 'Gentle') + ' mode</span></div></div>' +
       '<div class="v24-durs" role="group" aria-label="Session length">' + durChips + '</div>' + custom +
       '<div class="v24-apps"><div class="v24-apps-head"><b>Apps to block</b><button type="button" data-foc="pick" aria-label="Edit apps to block">Edit</button></div><div class="v24-appchips">' + chips + '</div></div>' +
       '<div class="v24-switchrow"><span class="txt"><b>Strict mode</b><small>No breaks during a session. In gentle mode you get two 5-minute breaks, each after a 10-second wait.</small></span><button type="button" class="v24-toggle" role="switch" aria-checked="' + (strict ? 'true' : 'false') + '" aria-label="Strict mode" data-foc="strict"></button></div>' +
+      dailyFocusHtml(st, apps) +
       '<button type="button" class="v24-start" data-foc="start"' + (need || !apps.length || Foc.busy ? ' disabled' : '') + '>' + (Foc.busy ? 'Starting…' : '▶ Start focus') + '</button>' +
       '<p class="v24-running-note" style="margin-top:-4px">' + esc(hint) + '</p>' +
       focusHistoryHtml();
   }
   function focusRunningHtml(st) {
     var now = Date.now();
-    var total = Math.max(60000, num(st.durationMin || 45) * 60000);
+    var total = Math.max(1000, num(st.durationSec || num(st.durationMin || 45)*60)*1000);
     var remain = Math.max(0, num(st.endsAt) - now);
     var frac = clamp(remain / total, 0, 1);
     var strict = !!st.strict, apps = Array.isArray(st.apps) ? st.apps : [];
@@ -790,7 +806,7 @@
     var endsAt = new Date(num(st.endsAt));
     var endsTxt = isNaN(endsAt.getTime()) ? '—' : pad2(endsAt.getHours()) + ':' + pad2(endsAt.getMinutes());
     return '<h3>' + (breakActive ? 'Break in progress' : 'Focusing') + '</h3><p class="fsub">' + (breakActive ? 'Blocked apps are open for your break. The block comes back when the break ends.' : 'Stay with what you started. The block lifts when the timer reaches zero.') + '</p>' +
-      '<div class="v24-ring">' + focusRing('v24fRingVal', frac) + '<div class="v24-ring-c"><b id="v24fTime">' + mmss(remain / 1000) + '</b><span>' + (breakActive ? 'break · blocked again in ' + mmss((num(st.breakUntil) - now) / 1000) : 'left of ' + num(st.durationMin || 45) + ' minutes') + '</span></div></div>' +
+      '<div class="v24-ring">' + focusRing('v24fRingVal', frac) + '<div class="v24-ring-c"><b id="v24fTime">' + mmss(remain / 1000) + '</b><span>' + (breakActive ? 'break · blocked again in ' + mmss((num(st.breakUntil) - now) / 1000) : 'left of ' + mmss(num(st.durationSec || num(st.durationMin || 45)*60))) + '</span></div></div>' +
       '<div class="v24-gauges"><div><b>' + apps.length + '</b><span>apps blocked</span></div><div><b>' + (strict ? 'Off' : breaksLeft) + '</b><span>' + (strict ? 'breaks in strict mode' : 'breaks left') + '</span></div><div><b>' + endsTxt + '</b><span>ends at</span></div></div>' +
       '<p class="v24-running-note">' + (strict ? 'Strict mode is on: no breaks until the timer ends. ' : 'Gentle mode: ' + breaksLeft + ' five-minute break' + (breaksLeft === 1 ? '' : 's') + ' left this session, each after a 10-second wait. ') + 'Keep Thrive installed — the block keeps working while you are in other apps.</p>' +
       '<button type="button" class="v24-start end" data-foc="end"' + (Foc.busy ? ' disabled' : '') + '>' + (Foc.busy ? 'Ending…' : 'End session') + '</button>' +
@@ -822,7 +838,7 @@
       if (st.running && !Foc.ending) { Foc.ending = true; refreshFocus(true).then(function () { Foc.ending = false; }); }
       return;
     }
-    var remain = Math.max(0, num(st.endsAt) - now), total = Math.max(60000, num(st.durationMin || 45) * 60000);
+    var remain = Math.max(0, num(st.endsAt) - now), total = Math.max(1000, num(st.durationSec || num(st.durationMin || 45)*60)*1000);
     var tm = $('#v24fTime'); if (tm) tm.textContent = mmss(remain / 1000);
     var ring = $('#v24fRingVal');
     if (ring) { ring.setAttribute('stroke-dashoffset', (RING_C * (1 - clamp(remain / total, 0, 1))).toFixed(1)); }
@@ -832,7 +848,7 @@
     if (Foc.loading) return Promise.resolve();
     Foc.loading = true;
     return Promise.resolve().then(function () { return window.ThriveFocus.status(); }).then(function (st) {
-      if (st && typeof st === 'object') { Foc.status = st; Foc.checked = true; Foc.error = ''; mergeFocusHistory(st); }
+      if (st && typeof st === 'object') { Foc.status = st; if(st.dailyEnabled&&Array.isArray(st.dailyApps)&&!focusPrefs().apps.length)focusPrefs().apps=st.dailyApps; Foc.checked = true; Foc.error = ''; mergeFocusHistory(st); }
       else if (!Foc.checked) { Foc.error = 'The Focus service did not answer. Try again.'; }
     }).catch(function (e) {
       if (!Foc.checked) Foc.error = String((e && e.message) || e || 'Focus could not be checked.');
@@ -848,11 +864,11 @@
     var fx = focusPrefs(), apps = fx.apps, st = Foc.status || {};
     if (!st.usageAccess || !st.overlay) { say('Allow usage access and display over other apps first.'); return; }
     if (!apps.length) { say('Choose at least one app to block.'); return; }
-    var minutes = clamp(Math.round(num(fx.duration) || 45), 5, 180);
+    var seconds = clamp(Math.round(num(fx.durationSec) || 2700), 1, 86399);
     var labels = {}; apps.forEach(function (a) { labels[a.pkg] = a.label; });
     Foc.busy = true; Foc.error = ''; paintFocus();
     Promise.resolve().then(function () {
-      return window.ThriveFocus.start({ minutes: minutes, strict: !!fx.strict, apps: apps.map(function (a) { return a.pkg; }), labels: labels });
+      return window.ThriveFocus.start({ seconds: seconds, strict: !!fx.strict, apps: apps.map(function (a) { return a.pkg; }), labels: labels });
     }).then(function (res) {
       if (res && typeof res === 'object') { Foc.status = res; Foc.checked = true; mergeFocusHistory(res); }
       Foc.busy = false; say('Focus session started.');
@@ -938,6 +954,7 @@
     var fx = focusPrefs();
     fx.apps = Object.keys(Foc.draft).map(function (pkg) { return Foc.draft[pkg]; }).filter(Boolean).sort(function (a, b) { return a.label.localeCompare(b.label); });
     save(); closeSheet(); paintFocus();
+    if(Foc.status&&Foc.status.dailyEnabled) applyDaily(fx.apps.length>0);
   }
 
   /* ----- Clock page decoration: add the Focus tab only with the native bridge ----- */
@@ -974,6 +991,97 @@
         refreshFocus(false);
       }
     }
+  }
+
+  /* V25 calendar uses the existing task rows, not a disconnected second database.
+     This preserves task sync/backups and native reminder scheduling. */
+  var Cal = { selected: todayStr(), month: todayStr().slice(0, 7), editing: '' };
+  var CAL_COLORS = {Personal:'personal',Work:'work',Study:'study',Health:'health',Other:'other'};
+  function calDate(d) { return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+  function calTasks() { var d=dbx();return d && Array.isArray(d.tasks)?d.tasks:[]; }
+  function calMonth(move) { var dt=new Date(Cal.month+'-01T12:00:00'); dt.setMonth(dt.getMonth()+move);Cal.month=calDate(dt).slice(0,7);Cal.selected=Cal.month+'-01';paintCalendar(); }
+  function calTime(t) { if(!t)return 'All day';var d=new Date('2000-01-01T'+t);return isNaN(d.getTime())?t:d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}); }
+  function calSorted(list) {return list.slice().sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||''));});}
+  function calCard(t) {
+    var type=CAL_COLORS[t.category]||'other';
+    return '<article class="v25-event '+type+(t.done?' done':'')+'"><button type="button" class="v25-event-main" data-cal="edit" data-id="'+esc(t.id)+'"><span class="v25-event-time">'+esc(calTime(t.time))+'</span><span class="v25-event-copy"><b>'+esc(t.title||'Untitled event')+'</b><small>'+esc(t.category||'Personal')+(t.remindAt?(new Date(t.remindAt).getTime()>Date.now()?' · ⏰ Reminder':' · Reminder time passed'):'')+(t.notes?' · '+esc(String(t.notes).slice(0,65)):'')+'</small></span></button><button class="v25-check" type="button" aria-label="'+(t.done?'Mark incomplete':'Mark complete')+'" data-cal="complete" data-id="'+esc(t.id)+'">'+(t.done?'✓':'○')+'</button></article>';
+  }
+  function paintCalendar() {
+    var main=$('#main');if(!main||!dbx())return;
+    var month=new Date(Cal.month+'-01T12:00:00');if(isNaN(month.getTime())){Cal.month=todayStr().slice(0,7);month=new Date(Cal.month+'-01T12:00:00');}
+    var first=new Date(month);first.setDate(1-((month.getDay()+6)%7));
+    var taskRows=calTasks(),byDate={};taskRows.forEach(function(t){if(t&&t.date)(byDate[t.date]||(byDate[t.date]=[])).push(t);});
+    var cells='';
+    for(var i=0;i<42;i++){
+      var dt=new Date(first);dt.setDate(first.getDate()+i);var ds=calDate(dt);
+      var rows=calSorted(byDate[ds]||[]), cls=(ds.slice(0,7)!==Cal.month?' muted-day':'')+(ds===todayStr()?' is-today':'')+(ds===Cal.selected?' selected':'');
+      cells+='<button type="button" data-cal="date" data-date="'+ds+'" class="v25-cal-day'+cls+'" aria-label="'+esc(dt.toLocaleDateString(undefined,{dateStyle:'full'}))+'; '+rows.length+' events" aria-pressed="'+(ds===Cal.selected)+'"><span>'+dt.getDate()+'</span><div class="v25-cal-dots">'+rows.slice(0,3).map(function(t){return '<i class="'+(CAL_COLORS[t.category]||'other')+'"></i>';}).join('')+(rows.length>3?'<small>+'+(rows.length-3)+'</small>':'')+'</div><div class="v25-cal-labels">'+rows.slice(0,2).map(function(t){return '<small class="'+(CAL_COLORS[t.category]||'other')+'">'+esc((t.time?calTime(t.time)+' ':'')+String(t.title||''))+'</small>';}).join('')+'</div></button>';
+    }
+    var selected=calSorted(byDate[Cal.selected]||[]), next=calSorted(taskRows.filter(function(t){return t.date>Cal.selected && !t.done;})).slice(0,5);
+    var dayLabel=new Date(Cal.selected+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+    main.innerHTML='<div class="v25-calendar"><header class="v25-cal-top"><div><span class="v25-cal-kicker">YOUR SCHEDULE</span><h1>Calendar</h1><p>Plan your days, tasks and reminders in one place.</p></div><button type="button" class="v25-cal-primary" data-cal="add">＋ New event</button></header>'+
+      '<div class="v25-cal-layout"><section class="v25-month"><div class="v25-month-toolbar"><div><small>MONTH</small><h2>'+esc(month.toLocaleDateString(undefined,{month:'long',year:'numeric'}))+'</h2></div><div class="v25-month-actions"><button type="button" data-cal="today">Today</button><button type="button" aria-label="Previous month" data-cal="prev">‹</button><button type="button" aria-label="Next month" data-cal="next">›</button></div></div>'+
+      '<div class="v25-weekdays">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(n){return '<span>'+n+'</span>';}).join('')+'</div><div class="v25-month-grid">'+cells+'</div><div class="v25-cal-legend">'+Object.keys(CAL_COLORS).map(function(k){return '<span><i class="'+CAL_COLORS[k]+'"></i>'+k+'</span>';}).join('')+'</div></section>'+
+      '<aside class="v25-agenda"><section><div class="v25-agenda-head"><div><small>SELECTED DAY</small><h2>'+esc(dayLabel)+'</h2></div><button type="button" data-cal="add" aria-label="Add event on selected day">＋</button></div><p class="v25-cal-summary">'+selected.length+' event'+(selected.length===1?'':'s')+(selected.length?' · '+selected.filter(function(t){return t.done;}).length+' completed':'')+'</p>'+
+      (selected.length?selected.map(calCard).join(''):'<div class="v25-cal-empty"><b>Nothing scheduled</b><p>Add a task, event or reminder for this day.</p><button type="button" data-cal="add">Add event</button></div>')+'</section>'+
+      '<section><h2>Upcoming</h2>'+(next.length?next.map(function(t){return '<div class="v25-up-date">'+esc(dateLabel(t.date))+'</div>'+calCard(t);}).join(''):'<p class="v25-cal-summary">No upcoming events.</p>')+'</section>'+
+      '<section class="v25-reminder-note"><b>Reminder notifications</b><p>'+(window.ThriveNativeTaskReminders?'Android can notify you while Thrive is closed, if notifications are allowed.':'Browser reminders can notify you while Thrive is open.')+'</p><button type="button" data-cal="permission">Enable notifications</button></section></aside></div></div>';
+    $$('#nav [data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page==='calendar');});
+    $$('#v9-tabbar [data-p]').forEach(function(b){b.classList.toggle('active',b.dataset.p==='calendar');});
+  }
+  function calForm(id) {
+    var t=id?calTasks().find(function(x){return String(x.id)===String(id);}):null;
+    Cal.editing=t?String(t.id):'';
+    var d=t&&t.date||Cal.selected, time=t&&t.time||'',cat=t&&t.category||'Personal',rem=t&&t.remindAt||'';
+    if(rem){var rd=new Date(rem);if(isFinite(rd.getTime()))rem=calDate(rd)+'T'+pad2(rd.getHours())+':'+pad2(rd.getMinutes());}
+    openSheet('<div class="v24-sheet-head"><div><h3>'+(t?'Edit event':'New event')+'</h3><p class="muted small">Add details and an optional reminder.</p></div><button type="button" class="v24-x" data-v24s="close" aria-label="Close">×</button></div>'+
+      '<form id="v25CalendarForm" class="v25-cal-form"><label>Title<input name="title" required maxlength="120" placeholder="What are you planning?" value="'+esc(t&&t.title||'')+'"></label>'+
+      '<div class="v25-cal-fields"><label>Date<input type="date" name="date" required value="'+esc(d)+'"></label><label>Time (optional)<input type="time" name="time" value="'+esc(time)+'"></label></div>'+
+      '<label>Category<select name="category">'+Array.from(new Set(['Personal','Work','Study','Health','Other',cat])).map(function(k){return '<option'+(cat===k?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select></label>'+
+      '<label>Duration (minutes)<input type="number" name="mins" min="1" max="1440" value="'+Math.max(1,num(t&&t.mins)||30)+'"></label>'+'<label>Reminder (optional)<input type="datetime-local" name="remindAt" value="'+esc(rem)+'"></label><div class="v25-cal-rem-actions"><button type="button" class="v24-chip" data-cal="rem-at">At event time</button><button type="button" class="v24-chip" data-cal="rem-before">10 min before</button><button type="button" class="v24-chip" data-cal="rem-none">Clear</button></div>'+
+      '<label>Notes<textarea rows="3" name="notes" maxlength="1200" placeholder="Optional details">'+esc(t&&t.notes||'')+'</textarea></label><div class="v25-cal-error" aria-live="polite"></div><div class="v24-sticky-actions">'+(t?'<button type="button" class="mv-btn line" data-cal="delete" data-id="'+esc(t.id)+'">Delete</button>':'<button type="button" class="mv-btn line" data-v24s="close">Cancel</button>')+'<button type="submit" class="mv-btn">'+(t?'Save changes':'Create event')+'</button></div></form>');
+  }
+  var calSyncTimer;
+  function calSync() {
+    clearTimeout(calSyncTimer);
+    // Existing task-reminder native scheduler receives the same complete list.
+    calSyncTimer=setTimeout(function(){
+      var bridge=window.ThriveNativeTaskReminders;if(!bridge||!bridge.sync)return;
+      bridge.sync(calTasks().filter(function(t){return !t.done&&t.remindAt&&new Date(t.remindAt).getTime()>Date.now();}).map(function(t){return{id:t.id,title:t.title,at:t.remindAt,body:t.notes};})).catch(function(e){console.warn('Calendar reminders',e);});
+    },350);
+  }
+  function calAction(b) {
+    var a=b.dataset.cal;
+    if(a==='prev'||a==='next'){calMonth(a==='prev'?-1:1);return;}
+    if(a==='today'){Cal.selected=todayStr();Cal.month=Cal.selected.slice(0,7);paintCalendar();return;}
+    if(a==='date'){Cal.selected=b.dataset.date;Cal.month=Cal.selected.slice(0,7);paintCalendar();return;}
+    if(a==='add'||a==='edit'){calForm(a==='edit'?b.dataset.id:'');return;}
+    var t=calTasks().find(function(x){return String(x.id)===String(b.dataset.id);});
+    if(a==='complete'&&t){t.done=!t.done; t.doneAt=t.done?new Date().toISOString():'';save();calSync();paintCalendar();return;}
+    if(a==='delete'&&t){if(!confirm('Delete this event and its reminder?'))return;dbx().tasks=calTasks().filter(function(x){return x!==t;});save();calSync();closeSheet();paintCalendar();return;}
+    if(a.startsWith('rem-')){
+      var form=$('#v25CalendarForm');if(!form)return;
+      if(a==='rem-none'){form.elements.remindAt.value='';return;}
+      var date=form.elements.date.value,tim=form.elements.time.value||'09:00',dt=new Date(date+'T'+tim);
+      if(!isFinite(dt.getTime()))return;if(a==='rem-before')dt.setMinutes(dt.getMinutes()-10);
+      form.elements.remindAt.value=calDate(dt)+'T'+pad2(dt.getHours())+':'+pad2(dt.getMinutes());return;
+    }
+    if(a==='permission'){
+      if(window.ThriveFocus&&window.ThriveFocus.openPermission){window.ThriveFocus.openPermission('notifications');return;}
+      if('Notification' in window)Notification.requestPermission().then(function(p){say(p==='granted'?'Notifications enabled.':'Notification permission is not enabled.');});
+      else say('Notifications are not supported by this browser.');
+    }
+  }
+  function saveCalForm(form) {
+    var fd=new FormData(form),title=String(fd.get('title')||'').trim(),date=String(fd.get('date')||''),time=String(fd.get('time')||''),rem=String(fd.get('remindAt')||'');
+    if(!title||!/^\d{4}-\d{2}-\d{2}$/.test(date)){form.querySelector('.v25-cal-error').textContent='Enter a title and valid date.';return;}
+    if(rem&&!isFinite(new Date(rem).getTime())){form.querySelector('.v25-cal-error').textContent='Choose a valid reminder time.';return;}
+    var d=dbx();d.tasks=Array.isArray(d.tasks)?d.tasks:[];
+    var t=Cal.editing?d.tasks.find(function(x){return String(x.id)===Cal.editing;}):null;
+    if(!t){t={id:uid(),done:false,mins:30,star:''};d.tasks.push(t);}
+    if(t.remindAt!==rem)t.remindFired='';
+    Object.assign(t,{title:title.slice(0,120),date:date,time:time,category:String(fd.get('category')||'Personal'),mins:clamp(Math.round(num(fd.get('mins'))||30),1,1440),notes:String(fd.get('notes')||'').trim(),remindAt:rem});
+    save();calSync();Cal.selected=date;Cal.month=date.slice(0,7);closeSheet();paintCalendar();say('Event saved.');
   }
 
   /* ============================================================
@@ -1078,13 +1186,14 @@
   function handleFocusClick(b) {
     var act = b.dataset.foc, fx = focusPrefs();
     if (act === 'refresh') { Foc.checked = false; Foc.error = ''; paintFocus(); refreshFocus(false); return; }
-    if (act === 'dur') { Foc.custom = false; fx.duration = clamp(Math.round(num(b.dataset.m) || 45), 5, 180); save(); paintFocus(); return; }
-    if (act === 'dur-custom') { Foc.custom = true; paintFocus(); var ci = $('#v24fCustomMin'); if (ci) { try { ci.focus(); ci.select(); } catch (_) {} } return; }
+    if (act === 'dur') { Foc.custom = false; fx.durationSec = clamp(Math.round(num(b.dataset.m) || 45)*60, 1, 86399); save(); paintFocus(); return; }
+    if (act === 'dur-custom') { Foc.custom = true; paintFocus(); var ci = $('#v25fHours'); if (ci) { try { ci.focus(); ci.select(); } catch (_) {} } return; }
     if (act === 'custom-set') {
-      var inp = $('#v24fCustomMin'), v = Math.round(num(inp && inp.value));
-      if (!(v >= 5 && v <= 180)) { say('Choose between 5 and 180 minutes.'); return; }
-      fx.duration = v; Foc.custom = false; save(); paintFocus(); return;
+      var h=num(($('#v25fHours')||{}).value),m=num(($('#v25fMinutes')||{}).value),sec=num(($('#v25fSeconds')||{}).value);
+      if(![h,m,sec].every(Number.isInteger)||h<0||h>23||m<0||m>59||sec<0||sec>59||h+m+sec===0){say('Choose a duration from 1 second to 23:59:59.');return;}
+      fx.durationSec=h*3600+m*60+sec; Foc.custom = false; save(); paintFocus(); return;
     }
+    if (act === 'daily-toggle') { applyDaily(!(Foc.status||{}).dailyEnabled); return; }
     if (act === 'strict') { fx.strict = !fx.strict; save(); paintFocus(); return; }
     if (act === 'pick') { openAppPicker(); return; }
     if (act === 'perm') { openFocusPermission(b.dataset.which); return; }
@@ -1094,6 +1203,7 @@
 
   document.addEventListener('click', function (e) {
     var t = e.target; var el = t && t.nodeType === 1 ? t : t && t.parentElement; if (!el || !el.closest) return;
+    var calBtn=el.closest('[data-cal]'); if(calBtn){e.preventDefault();calAction(calBtn);return;}
     if (el.id === 'v24SheetBackdrop') { closeSheet(); return; }
     var clockTab = el.closest('.v10-tabs [data-v10-tab]');
     if (clockTab) { setTimeout(function () { try { decorateClock(); } catch (_) {} }, 0); return; }
@@ -1146,7 +1256,7 @@
   });
   document.addEventListener('keydown', function (e) {
     var t = e.target;
-    if (e.key === 'Enter' && t && t.id === 'v24fCustomMin') {
+    if (e.key === 'Enter' && t && /^v25f(?:Hours|Minutes|Seconds)$/.test(t.id||'')) {
       e.preventDefault(); var btn = $('[data-foc="custom-set"]'); if (btn) handleFocusClick(btn); return;
     }
     if (e.key === 'Escape' && activeSheet) { e.preventDefault(); closeSheet(); }
@@ -1155,6 +1265,7 @@
   document.addEventListener('submit', function (e) {
     var f = e.target; if (!f || !f.id || !f.closest) return;
     var d = dbx(); if (!d) return;
+    if (f.id === 'v25CalendarForm') { e.preventDefault();saveCalForm(f);return; }
     if (f.id === 'mvMealForm') {
       e.preventDefault();
       var fd = new FormData(f), food = String(fd.get('food') || '').trim(); if (!food) return;
@@ -1289,6 +1400,10 @@
   var prevRender = window.render;
   if (typeof prevRender === 'function' && !prevRender.__v24) {
     var wrappedRender = function () {
+      if(arguments[0]==='calendar'){
+        try{page='calendar';if(typeof applyTheme==='function')applyTheme();paintCalendar();}catch(e){console.error('Calendar',e);}
+        return;
+      }
       var out = prevRender.apply(this, arguments);
       try { afterRenderV24(arguments[0]); } catch (e) { console.error('Thrive v24 render hook', e); }
       return out;
@@ -1306,7 +1421,7 @@
         Foc.tickCount++;
         var st = Foc.status;
         var running = !!st.running && num(st.endsAt) > Date.now();
-        if (running && Foc.tickCount % 16 === 0 && !Foc.loading) refreshFocus(true);
+        if ((running||st.dailyEnabled&&!Foc.custom) && Foc.tickCount % 16 === 0 && !Foc.loading) refreshFocus(true);
       }
     } catch (_) {}
   }, 250);
@@ -1318,8 +1433,30 @@
   });
   window.addEventListener('focus', function () { if (onFocusTab()) refreshFocus(true); });
 
+  function installConnectivity() {
+    var old=null,busy=false,lastNative=0;
+    function paint(online){
+      window.ThriveOnline=online;
+      var p=$('#netpill');if(p){p.textContent=online?'● Online':'● Offline · saved on this device';p.classList.toggle('off',!online);}
+    }
+    function check(){
+      if(busy)return;
+      var native=window.ThriveFocus&&window.ThriveFocus.networkStatus;
+      if(!native){paint(navigator.onLine);return;}
+      busy=true;
+      Promise.resolve(native()).then(function(st){
+        var on=!!(st&&st.connected);
+        paint(on);
+        if(old!==null&&old!==on){window.dispatchEvent(new Event(on?'online':'offline'));paint(on);}
+        old=on;lastNative=Date.now();
+      }).catch(function(){if(Date.now()-lastNative>15000)paint(navigator.onLine);}).finally(function(){busy=false;});
+    }
+    check();setInterval(function(){if(!document.hidden)check();},2000);
+    window.addEventListener('focus',check);document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});
+  }
   function bootV24() {
     installWheel();
+    installConnectivity();
     live();
     refreshStepsState(false);
     refreshHcState(false);
@@ -1328,7 +1465,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootV24, { once: true });
   else setTimeout(bootV24, 30);
 
-  window.ThriveV24 = {
+  window.ThriveV25 = window.ThriveV24 = {
     version: VERSION, paint: paintMove, openDay: openDaySheet,
     quick: function () { M.quickTab = 'steps'; openSheet(quickSheetHtml()); },
     focusRefresh: refreshFocus, closeSheet: function () { closeSheet(true); }

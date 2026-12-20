@@ -1,4 +1,4 @@
-const CACHE_NAME = 'thrive-shell-v24-1';
+const CACHE_NAME = 'thrive-shell-v25-1';
 const SHELL = ['./', './index.html', './v20.css', './v20.js', './v21.css', './v21.js', './v23.css', './v23.js', './v24.css', './v24.js', './illustrations/welcome.svg', './illustrations/empty-finance.svg', './illustrations/empty-journal.svg', './illustrations/savings-goal.svg', './illustrations/budget-on-track.svg', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => event.waitUntil((async()=>{const c=await caches.open(CACHE_NAME);await Promise.all(SHELL.map(async u=>{try{await c.add(u)}catch(_){}}));await self.skipWaiting()})()));
 self.addEventListener('activate', event => event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('thrive-shell-')&&k!==CACHE_NAME)await caches.delete(k);await self.clients.claim()})()));

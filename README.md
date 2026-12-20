@@ -1,8 +1,17 @@
-# Thrive v24.0 Android build kit
+# Thrive v25.0 Android build kit
 
 This kit builds the Thrive Android app. It uses the same `index.html` as the Thrive website, wrapped in a Capacitor Android shell that adds native Android Back, all-day step counting, the phone's own speech service for Journal voice typing, local reminders, Health Connect, all-day steps, home-screen widgets, Clock → **Focus** (native app blocker) and saving/sharing files.
 
-v24 adds the Health & Move hub (Today, Workouts with a live timer, Meals, Trends) and Focus. Focus appears only in the installed Android app because a website cannot block other apps. Everything stays on the phone: focus settings, sessions and history are never sent to the cloud.
+v25 adds a fully integrated calendar, faster and deduplicated news requests, shorter AI request paths, native internet connectivity status, precise Focus duration (1 second–23:59:59) and an optional daily movement challenge. Focus appears only in the installed Android app because a website cannot block other apps.
+
+### v25 setup notes
+
+- Re-deploy the updated root `index.ts` as the `thrive-ai` Edge Function and `thrive-news.ts` as `thrive-news` for the server-side improvements. The website and Android app share the updated client code.
+- Set daily Focus using Clock → Focus → Apps to block → Daily movement challenge. Selected apps prompt once per local calendar day. Start the camera, place the phone so your body is fully visible from the side, and the offline ML Kit pose detector counts completed repetitions. There is a Skip today option for discomfort, accessibility or camera permission. No camera frames are saved or uploaded. Ordinary timed sessions remain independent.
+- The build patch automatically installs the bundled ML Kit pose SDK and adds optional CAMERA and ACCESS_NETWORK_STATE permissions. Camera is requested only when the challenge starts.
+- Calendar is available from the Today task card and main navigation. It uses existing task storage and schedules existing Android task notifications; on the web, reminders require permission and Thrive open.
+- Existing source filenames such as v24.js/v24.css are intentionally retained so replacing the v24 files does not change the directory structure.
+- Test on a real Android phone: toggle connectivity, start a timed session with seconds, select an app and turn on the daily challenge, deny/grant camera, confirm all 10 reps, skip, and check notification delivery. Android foreground restrictions and battery settings can affect app blocking. Pose detection is approximate and depends on lighting, framing and device performance.
 
 ## Build the APK or Play Store bundle
 
@@ -99,12 +108,12 @@ Thrive reads daily totals only. It does not write to Health Connect.
 
 ## What is in the app
 
-- **Today, Fitness, Journal, Money and More.** More holds Exercise, Progress, Clock, Settings, calendar export and Report a problem.
+- **Today, Fitness, Journal, Calendar and More.** More holds Exercise, Progress, Money, Clock, Settings and Report a problem.
 - **Today:** habits with gentle streaks, quick add, the weekly review and the day's tasks.
 - **Journal:** card notes list (date, notebook, one-line preview), tags, pinned filter, on-this-day notes, word goal and streak, templates, trash with restore, and a per-note PIN lock that hides the preview. The editor opens full screen on a phone with one slim toolbar above the keyboard: Undo, Redo, Bold, Italic, List, Checklist, Picture, Mic, AI and Aa. Undo uses the app own snapshots, so Android keyboards cannot break it. Aa holds fonts, sizes, colours, alignment, headings, tables, picture and draw.
 - **Fitness:** Today, Exercise, Health and Meals tabs. Health shows the last 7 days as date chips with a day editor and a Health Connect preview with checkboxes. Steps come from Health Connect, the phone motion sensor while Thrive is open, or the all-day native step counter when enabled (off by default, with an on/off switch).
 - **Money:** Overview, Entries and Plan. Left to spend, left after spending and left after saving are spelled out in plain words; budgets show a progress ring, days left and a daily allowance, and carry over month to month; accounts and transfers; a donut or trend chart that opens category detail; hide amounts; KES by default. Every delete - entry, goal, budget or repeating item - lands in one shared Undo bar. Savings goals are transfers, not spending.
-- **Tasks:** an optional reminder and daily, weekday, weekly or custom repeats. Calendar export keeps the repeat.
+- **Tasks:** an optional reminder and daily, weekday, weekly or custom repeats. Calendar displays existing scheduled tasks and their reminders.
 - **Search:** one box in the top bar across tasks, notes, money and habits.
 - **Backup:** Settings can download JSON and CSV, import a JSON backup, and delete the account and its files.
 - **Stays signed in offline:** after one successful sign-in, Thrive opens from the device's saved copy even with no connection. Changes save locally and sync when the connection returns.

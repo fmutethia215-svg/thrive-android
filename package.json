@@ -1,6 +1,6 @@
 {
   "name": "thrive-android-app",
-  "version": "24.0.0",
+  "version": "25.0.0",
   "private": true,
   "type": "module",
   "description": "Thrive personal growth app: Health and Move hub with live workouts and meals, Journal with voice typing and AI pictures, Clock with native Android Focus mode, per-item cloud sync, reminders, all-day steps and Health Connect",
