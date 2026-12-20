@@ -36,6 +36,11 @@ const additions = [
   '<uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />',
   '<uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />',
   // v24 Focus mode: usage access (to notice the app in front), display over other apps (block screen) and foreground services.
+  '<uses-permission android:name="android.permission.CAMERA" />',
+  '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+  '<uses-feature android:name="android.hardware.camera.front" android:required="false" />',
+  '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
+  '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
   '<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />',
   '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
   '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
@@ -218,32 +223,31 @@ if (activityFile && pkgName) {
     try { ns = (await readFile(g, 'utf8')).match(/namespace\s*=?\s*["']([\w.]+)["']/)?.[1] || ''; if (ns) break; } catch (_) {}
   }
   const rImport = ns && ns !== pkgName ? `import ${ns}.R;` : '';
-  for (const name of (await readdir('android-widgets/java')).filter(n => !/verse/i.test(n))) {
+  for (const name of await readdir('android-widgets/java')) {
     const code = (await readFile(join('android-widgets/java', name), 'utf8')).replace('__PACKAGE__', pkgName).replace('__R_IMPORT__', rImport);
     await writeFile(join(javaDir, name), code);
   }
   for (const folder of await readdir('android-widgets/res')) {
     const to = join('android/app/src/main/res', folder);
     await mkdir(to, { recursive: true });
-    for (const name of (await readdir(join('android-widgets/res', folder))).filter(n => !/verse/i.test(n))) await copyFile(join('android-widgets/res', folder, name), join(to, name));
+    for (const name of await readdir(join('android-widgets/res', folder))) await copyFile(join('android-widgets/res', folder, name), join(to, name));
   }
   console.log('Home screen widgets and all-day steps added to ' + javaDir);
 }
 
-// 6. v24.1: @capgo/capacitor-health needs minSdk 26 (Capacitor 8 starts at 24).
-// Raise the project minSdk so the manifest merger stops failing.
-{
-  const REQUIRED_MIN_SDK = 26;
-  let raised = false;
-  for (const f of ['android/variables.gradle', 'android/app/build.gradle', 'android/app/build.gradle.kts']) {
-    let text;
-    try { text = await readFile(f, 'utf8'); } catch (_) { continue; }
-    const next = text.replace(/(minSdk(?:Version)?\s*=?\s*)(\d+)/g, (m, lead, num) => Number(num) < REQUIRED_MIN_SDK ? lead + REQUIRED_MIN_SDK : m);
-    if (next !== text) {
-      await writeFile(f, next);
-      console.log('minSdk raised to ' + REQUIRED_MIN_SDK + ' in ' + f);
-      raised = true;
+// v25: bundled ML Kit Pose Detection, processed locally even without internet.
+// Idempotent for an existing generated Android project.
+for (const g of ['android/app/build.gradle', 'android/app/build.gradle.kts']) {
+  try {
+    let gradle = await readFile(g, 'utf8');
+    const original=gradle;
+    gradle=gradle.replace(/(versionName\s*=?\s*)["'][^"']+["']/, '$1"25.0.1"').replace(/(versionCode\s*=?\s*)(\d+)/, (_,prefix,code)=>prefix+Math.max(26,Number(code)));
+    if (!gradle.includes('com.google.mlkit:pose-detection:')) {
+      const dep = g.endsWith('.kts') ? '    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")' : "    implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'";
+      if (!/dependencies\s*\{/.test(gradle)) throw Error('No dependencies block in '+g);
+      gradle = gradle.replace(/dependencies\s*\{/, m => m + '\n' + dep);
     }
-  }
-  if (!raised) console.log('minSdk already ' + REQUIRED_MIN_SDK + ' or higher (or not found) - nothing changed');
+    if(gradle!==original)await writeFile(g,gradle);
+    break;
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
