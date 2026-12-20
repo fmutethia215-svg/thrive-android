@@ -163,39 +163,31 @@ function taskNotificationId(id) {
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
   return 400000 + (h % 90000);
 }
+let taskSyncQueue=Promise.resolve(),taskSyncSignature='';
 window.ThriveNativeTaskReminders = isNative() ? {
-  async sync(list) {
-    try {
-      await LocalNotifications.createChannel({
-        id: 'thrive-tasks',
-        name: 'Task reminders',
-        description: 'Reminders for tasks you planned in Thrive',
-        importance: 3,
-        visibility: 1
-      }).catch(() => {});
-      const pending = await LocalNotifications.getPending();
-      const mine = (pending.notifications || []).filter(n => n.id >= 400000 && n.id < 500000);
-      if (mine.length) await LocalNotifications.cancel({ notifications: mine.map(n => ({ id: n.id })) });
-      const now = Date.now();
-      const notifications = [];
-      (list || []).forEach(t => {
-        if (!t || !t.id || !t.at) return;
-        const at = new Date(t.at);
-        if (!isFinite(at.getTime()) || at.getTime() <= now) return;
-        notifications.push({
-          id: taskNotificationId(t.id),
-          title: 'Thrive reminder',
-          body: String(t.title || 'A task you planned').slice(0, 180),
-          channelId: 'thrive-tasks',
-          schedule: { at, allowWhileIdle: true }
-        });
-      });
-      if (notifications.length) await LocalNotifications.schedule({ notifications });
-      return notifications.length;
-    } catch (error) {
-      console.warn('Task reminder sync failed', error);
-      return 0;
-    }
+  sync(list) {
+    const now=Date.now();
+    const future=(list||[]).filter(t=>t&&t.id&&t.at&&new Date(t.at).getTime()>now)
+      .map(t=>({id:String(t.id),title:String(t.title||'A task you planned').slice(0,180),at:new Date(t.at).toISOString()}))
+      .sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id)).slice(0,60);
+    const signature=JSON.stringify(future);
+    taskSyncQueue=taskSyncQueue.catch(()=>{}).then(async()=>{
+      if(signature===taskSyncSignature)return future.length;
+      try {
+        const perm=await LocalNotifications.checkPermissions();
+        if(perm.display!=='granted'){taskSyncSignature='';return 0;}
+        await LocalNotifications.createChannel({id:'thrive-tasks',name:'Task and calendar reminders',description:'Reminders for events and tasks planned in Thrive',importance:3,visibility:1}).catch(()=>{});
+        const pending=await LocalNotifications.getPending();
+        const mine=(pending.notifications||[]).filter(n=>n.id>=400000&&n.id<500000);
+        if(mine.length)await LocalNotifications.cancel({notifications:mine.map(n=>({id:n.id}))});
+        const notifications=future.filter(t=>new Date(t.at).getTime()>Date.now()).map(t=>({
+          id:taskNotificationId(t.id),title:'Thrive reminder',body:t.title,channelId:'thrive-tasks',schedule:{at:new Date(t.at),allowWhileIdle:true}
+        }));
+        if(notifications.length)await LocalNotifications.schedule({notifications});
+        taskSyncSignature=signature;return notifications.length;
+      } catch(error){taskSyncSignature='';console.warn('Task reminder sync failed',error);return 0;}
+    });
+    return taskSyncQueue;
   }
 } : null;
 
@@ -345,11 +337,15 @@ window.ThriveFocus = isNative() ? {
     return r && Array.isArray(r.apps) ? r.apps : [];
   },
   start: opts => ThriveFocus.start({
-    minutes: Number(opts && opts.minutes) || 45,
+    seconds: Math.max(1, Math.round(Number(opts && opts.seconds) || 2700)),
     strict: !!(opts && opts.strict),
     apps: Array.isArray(opts && opts.apps) ? opts.apps : [],
     labels: (opts && opts.labels) || {}
   }),
+  setDaily: opts => ThriveFocus.setDaily({
+    enabled: !!opts.enabled, apps: Array.isArray(opts.apps) ? opts.apps : [], labels: opts.labels || {}
+  }),
+  networkStatus: () => ThriveFocus.networkStatus(),
   stop: () => ThriveFocus.stop()
 } : null;
 if (isNative()) {
