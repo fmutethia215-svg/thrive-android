@@ -22,4 +22,10 @@
     <string name="thrive_widget_open">Open Thrive to update today</string>
     <string name="thrive_widget_open_short">Open Thrive to update</string>
     <string name="thrive_widget_ring_goal">%1$d%% of %2$s</string>
+
+    <!-- Bible verse widget compatibility -->
+    <string name="thrive_widget_verse_title">VERSE OF THE DAY</string>
+    <string name="thrive_widget_fallback_text">The Lord is my shepherd; I shall not want.</string>
+    <string name="thrive_widget_fallback_ref">Psalm 23:1</string>
+    <string name="thrive_widget_verse_desc">Your daily Bible verse</string>
 </resources>
